@@ -39,6 +39,7 @@ local controller = ns.JournalController.New({
     newRewardLoader = function(onUpdate) return ns.QuestRewardLoader.New(rewardGateway, schedule, onUpdate) end,
     schedule = schedule,
     createWindow = ns.Window.New,
+    showDungeonPickups = function(name, locations) return ns.Map.ShowDungeonPickups(name, locations) end,
 })
 SlashCmdList.FOREVERQUESTCHAIN = function() controller:Toggle() end
 ns.QuestLog.Register(function(id) controller:OpenFromQuestLog(id) end)

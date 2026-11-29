@@ -5,6 +5,8 @@ local QuestRewardLoader = {}
 QuestRewardLoader.__index = QuestRewardLoader
 ns.QuestRewardLoader = QuestRewardLoader
 
+local previewBatchSize, previewBatchDelay = 8, 0.1
+
 ---@param state QuestRewardState
 ---@return QuestRewardView
 local function emptyView(state)
@@ -27,6 +29,8 @@ function QuestRewardLoader.New(gateway, schedule, onUpdate)
         onUpdate = onUpdate,
         cache = {},
         pending = {},
+        previewQueue = {},
+        previewHead = 1,
     }, QuestRewardLoader)
 end
 
@@ -39,21 +43,18 @@ end
 function QuestRewardLoader:Finish(id, view, retry)
     self.pending[id] = nil
     self.cache[id] = { view = view, retry = retry }
-    if self.selected == id then
-        self.onUpdate(id, view)
-    end
+    self.onUpdate(id, view)
 end
 
-function QuestRewardLoader:Select(id)
-    self.selected = id
-    local cached = self.cache[id]
-    if cached and not cached.retry then
-        return cached.view
-    end
-
+---@private
+function QuestRewardLoader:Start(id, notifyReady)
     local ready = self.gateway:Read(id, false)
     if ready then
-        self.cache[id] = { view = ready }
+        if notifyReady then
+            self:Finish(id, ready)
+        else
+            self.cache[id] = { view = ready }
+        end
         return ready
     end
 
@@ -70,8 +71,74 @@ function QuestRewardLoader:Select(id)
     return self:Get(id)
 end
 
+---@private
+function QuestRewardLoader:SchedulePreviews()
+    if self.previewScheduled then return end
+    self.previewScheduled = true
+    self.schedule(previewBatchDelay, function()
+        local queue = self.previewQueue
+        local last = math.min(#queue, self.previewHead + previewBatchSize - 1)
+        for index = self.previewHead, last do
+            local entry = queue[index]
+            if self.cache[entry.id] == entry then
+                self:Start(entry.id, true)
+            end
+        end
+        self.previewScheduled = false
+        if last < #queue then
+            self.previewHead = last + 1
+            self:SchedulePreviews()
+        else
+            self.previewQueue, self.previewHead = {}, 1
+        end
+    end)
+end
+
+function QuestRewardLoader:Preview(id)
+    if not self.cache[id] then
+        local entry = { id = id, view = emptyView("loading"), queued = true }
+        self.cache[id] = entry
+        self.previewQueue[#self.previewQueue + 1] = entry
+        self:SchedulePreviews()
+    end
+    return self:Get(id)
+end
+
+function QuestRewardLoader:Select(id)
+    self.selected = id
+    local cached = self.cache[id]
+    if cached and not cached.retry and not cached.queued then
+        return cached.view
+    end
+    return self:Start(id)
+end
+
+---@param ids integer[]
+---@param incomplete? boolean
+---@return QuestRewardAmount
+function QuestRewardLoader:CopperTotal(ids, incomplete)
+    local seen, sum, known, loading = {}, 0, false, false
+    for _, id in ipairs(ids) do
+        if not seen[id] then
+            seen[id] = true
+            local amount = self:Preview(id).copper
+            if amount.state == "known" then
+                sum, known = sum + amount.value, true
+            elseif amount.state == "loading" then
+                loading = true
+            else
+                incomplete = true
+            end
+        end
+    end
+    if loading then return { state = "loading" } end
+    if not known or (incomplete and sum == 0) then return { state = "unavailable" } end
+    return { state = "known", value = sum, partial = incomplete }
+end
+
 function QuestRewardLoader:OnQuestDataLoaded(id, success)
-    if not self.pending[id] then
+    local cached = self.cache[id]
+    if not self.pending[id] and not (success and cached and cached.retry) then
         return
     end
     local result = success and self.gateway:Read(id, true)

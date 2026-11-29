@@ -152,6 +152,24 @@ local function itemName(item)
     return item.name or C_Item.GetItemNameByID(item.id) or ("Item #" .. item.id)
 end
 
+function Widgets.rewardStatus(field)
+    return field.state == "loading" and "Loading" or "Unavailable"
+end
+
+function Widgets.coinText(field)
+    if field.state ~= "known" then return Widgets.rewardStatus(field) end
+    local amount = GetMoneyString(field.value, true, false)
+    if amount == "" then amount = tostring(field.value) end
+    return field.partial and (amount .. " (partial)") or amount
+end
+
+function Widgets.locationText(location)
+    local value = location.name
+    if location.zone then value = value .. "  /  " .. location.zone end
+    if location.x and location.y then value = value .. ("  %.1f, %.1f"):format(location.x, location.y) end
+    return value
+end
+
 local function showTooltip(button)
     local item = button.reward
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")

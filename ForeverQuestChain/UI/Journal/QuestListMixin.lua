@@ -10,7 +10,6 @@ local panelInset = Widgets.panelInset
 local partyLineHeight = Widgets.partyLineHeight
 local font = Widgets.font
 local label = Widgets.label
-local makeButton = Widgets.makeButton
 local setupCategoryMenu = Widgets.setupCategoryMenu
 local addPartyStatus = Widgets.addPartyStatus
 local setPartyStatus = Widgets.setPartyStatus
@@ -70,6 +69,8 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
     showOutliers:SetScript("OnHide", hideOutlierTooltip)
 
     local resultPanel = catalog.Results
+    local pinDungeonStarts = resultPanel.PinDungeonStarts
+    pinDungeonStarts:SetScript("OnClick", callbacks.pinDungeonStarts)
     resultPanel:SetSize(catalogWidth, bodyHeight - resultsTop)
     local resultBody, resultScroll, resultWidth, resultTitle =
         Widgets.bindPanel(resultPanel, catalogWidth, "SEARCH RESULTS")
@@ -78,13 +79,15 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
     local idHeading = label(resultPanel, "GameFontNormalSmall", colors.muted, 0, 37, 77, "Quest ID")
     local levelHeading = label(resultPanel, "GameFontNormalSmall", colors.muted, 0, 37, 60, "Level")
     local zoneTitle = label(resultPanel, "GameFontNormalSmall", colors.muted, 0, 37, 170, "Zone")
+    local coinHeading = label(resultPanel, "GameFontNormalSmall", colors.accent, 0, 37, 132, "Coin")
     local statusTitle = label(resultPanel, "GameFontNormalSmall", colors.accent, 0, 37, 140, "Quest log")
     local function layoutResultHeadings()
-        idX, levelX, zoneX, statusX = resultWidth - 471, resultWidth - 386, resultWidth - 318, resultWidth - 140
+        idX, levelX, zoneX, statusX = resultWidth - 607, resultWidth - 522, resultWidth - 454, resultWidth - 140
         questHeading:SetWidth(idX - 20)
         idHeading:SetPoint("TOPLEFT", idX + 10, -37)
         levelHeading:SetPoint("TOPLEFT", levelX + 10, -37)
         zoneTitle:SetPoint("TOPLEFT", zoneX + 10, -37)
+        coinHeading:SetPoint("TOPLEFT", statusX - 126, -37)
         statusTitle:SetPoint("TOPLEFT", statusX + 10, -37)
     end
     layoutResultHeadings()
@@ -121,6 +124,7 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
         find:SetShown(not enabled)
         hint:SetShown(not enabled and search:GetText() == "")
         local classes = enabled and kind == "classes"
+        pinDungeonStarts:SetShown(enabled and kind == "dungeons")
         categoryMenu:SetShown(classes)
         categoryHint:SetShown(enabled and not classes)
         hideCompleted:SetShown(enabled)
@@ -128,6 +132,7 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
         showOutliers:SetShown(enabled and not classes)
         resultTitle:SetText(enabled and "BROWSE QUESTS" or "SEARCH RESULTS")
         zoneTitle:SetText(enabled and "Type / Progress" or "Zone")
+        coinHeading:SetText(enabled and "Coin (all steps)" or "Coin")
         statusTitle:SetText(enabled and "Status" or "Quest log")
         if not enabled and catalog:IsShown() then search:SetFocus() end
     end
@@ -170,11 +175,11 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
     local function showResultRow(index, y, entry)
         local row = resultRows[index]
         if not row then
-            row = makeButton(resultBody)
+            row = CreateFrame("Button", nil, resultBody, "ForeverQuestChainQuestListRowTemplate")
             row.title:SetWordWrap(true)
             row.title:SetMaxLines(2)
             row.meta:ClearAllPoints()
-            row.meta:SetWidth(statusX - zoneX - 8)
+            row.meta:SetWidth(170)
             row.questId = label(row, "GameFontHighlightSmall", colors.muted, idX, 8, levelX - idX - 8, "")
             row.level = label(row, "GameFontHighlightSmall", colors.muted, levelX, 8, zoneX - levelX - 8, "")
             row.logStatus = label(row, "GameFontHighlight", colors.muted, statusX, 7, resultWidth - statusX - 8, "")
@@ -193,6 +198,8 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
             row.logStatus:SetTextColor(unpack(colors.muted))
         end
         row:SetScript("OnClick", entry.action)
+        row.coin = entry.coin
+        row.coinText:SetText(Widgets.coinText(row.coin()))
         setPartyStatus(row, entry.party)
         local nextY = layoutResultRow(row, y)
         row:Show()
@@ -210,6 +217,7 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
             local quest = results[index]
             y = showResultRow(index, y, {
                 title = quest.title, id = quest.id, level = quest.level, detail = quest.zone,
+                coin = function() return callbacks.previewRewards(quest.id).copper end,
                 party = callbacks.partyOnQuest and callbacks.partyOnQuest(quest.id),
                 action = function() callbacks.openQuest(quest.id) end,
             })
@@ -224,6 +232,13 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
             y = showResultRow(index, y, entry)
         end
         resetScroll(resultScroll, resultBody, y, offset or 0)
+    end
+
+    function page:UpdateRewards()
+        for _, row in ipairs(resultRows) do
+            if not row:IsShown() then break end
+            row.coinText:SetText(Widgets.coinText(row.coin()))
+        end
     end
 
     function page:Resize(width, height)

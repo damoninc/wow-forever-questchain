@@ -304,6 +304,60 @@ function LocationQuestCatalog:IsDungeonQuestVisible(questId)
     return not self.excludedDungeonQuests[questId]
 end
 
+---@param key integer
+---@param repository QuestRepository
+---@param getLogStatus fun(questId: integer): QuestLogStatus?
+---@return QuestLocation[], integer
+function LocationQuestCatalog:DungeonPickups(key, repository, getLogStatus)
+    local ids, visited = {}, {}
+    local function visit(id, predecessors)
+        if visited[id] then return end
+        visited[id] = true
+        if not self.steps[id] or not self:IsDungeonQuestVisible(id) or getLogStatus(id) then return end
+        for _, parent in ipairs(predecessors[id] or {}) do visit(parent, predecessors) end
+        ids[#ids + 1] = id
+    end
+    for _, group in ipairs(self:Groups("dungeons", key)) do
+        for _, step in ipairs(group.steps) do
+            if belongsToLocation("dungeons", key, step) then
+                visit(step.quest.id, group.chain.predecessors)
+            end
+        end
+    end
+
+    local pins, byPosition, missing = {}, {}, 0
+    for _, id in ipairs(ids) do
+        local quest = repository:GetDetails(id)
+        local located = false
+        for _, start in ipairs(quest and quest.starters or {}) do
+            if start.mapId and start.x and start.y then
+                local position = ("%d:%.17g:%.17g"):format(start.mapId, start.x, start.y)
+                local pin = byPosition[position]
+                if not pin then
+                    pin = { mapId = start.mapId, x = start.x, y = start.y, names = {}, labels = {} }
+                    byPosition[position] = pin
+                    pins[#pins + 1] = pin
+                end
+                local label = id .. ":" .. start.name
+                if not pin.labels[label] then
+                    pin.labels[label] = true
+                    if start.name ~= pin.lastGiver then
+                        pin.names[#pin.names + 1] = start.name
+                        pin.lastGiver = start.name
+                    end
+                    pin.names[#pin.names + 1] = quest.title
+                end
+                located = true
+            end
+        end
+        if not located then missing = missing + 1 end
+    end
+    for index, pin in ipairs(pins) do
+        pins[index] = { mapId = pin.mapId, x = pin.x, y = pin.y, name = table.concat(pin.names, "\n") }
+    end
+    return pins, missing
+end
+
 function LocationQuestCatalog:Rows(kind, key, filter, getStatus, showOutliers)
     local rows, standalone = {}, {}
     local category = self:Category(kind, key)

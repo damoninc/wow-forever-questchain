@@ -96,10 +96,7 @@ function QuestDetails.Initialize(frame, width, height, back)
             text(heading, "QuestTitleFont")
             if #locations == 0 then text("Unavailable") end
             for _, location in ipairs(locations) do
-                local value = location.name
-                if location.zone then value = value .. "  /  " .. location.zone end
-                if location.x then value = value .. ("  %.1f, %.1f"):format(location.x, location.y) end
-                text(value)
+                text(Widgets.locationText(location))
                 if location.mapId then
                     locationCount = locationCount + 1
                     local button = locationButtons[locationCount] or makeControl(body, "Show on map", 108)
@@ -181,15 +178,12 @@ function QuestDetails.Initialize(frame, width, height, back)
             column = column + 1
             if column == 2 then endRow() end
         end
-        local function fieldStatus(field)
-            return field.state == "loading" and "Loading" or "Unavailable"
-        end
         local function hasItems(field)
             return field.state ~= "known" or #field.value > 0
         end
         local function rewardItems(field)
             if field.state ~= "known" then
-                rewardSlot(fieldStatus(field), itemFallbackIcon)
+                rewardSlot(Widgets.rewardStatus(field), itemFallbackIcon)
                 endRow()
                 return
             end
@@ -200,7 +194,7 @@ function QuestDetails.Initialize(frame, width, height, back)
         end
         local function rewardAmount(field, icon, formatValue)
             if field.state ~= "known" then
-                rewardSlot(fieldStatus(field), icon)
+                rewardSlot(Widgets.rewardStatus(field), icon)
             elseif field.value > 0 then
                 rewardSlot(formatValue(field.value), icon)
             end

@@ -24,6 +24,8 @@ Zone results follow pickup locations, so a chain can appear in several zones wit
 
 The **Quest log** column in Search and the **Status** column in location quests show your current character's progress.
 
+Search shows each quest's coin reward. Browse and Active Chains sum coin across the chain's steps, including alternate branches. The timeline shows XP and coin on each step and a coin total across the steps shown. A **partial** total includes the confirmed amounts available so far.
+
 Search results and timeline cards show how many party members currently have that quest in their log. Hover the row or card for names. Party members can appear without installing QuestChain.
 
 In a location's **Quests** section, use **Hide completed** or **Show completed** to narrow the list. **Show all** clears the filter. These controls also work in class browsing.
@@ -36,13 +38,18 @@ Select **Rewards** inside a zone or dungeon to browse its quest reward items. Se
 
 In **Quest Details**, select **Show on map** under a pickup or turn-in location with known coordinates. The action opens the zone map and adds a TomTom waypoint if TomTom is enabled. Otherwise QuestChain marks the location until you close the world map. Use `/questchain` to return to the selected quest.
 
-Select a step to see its objectives, prerequisites, pickup and turn-in information, and rewards. Guaranteed items and pick-one rewards appear separately. Hover an item for its tooltip. **Unavailable** means the client could not supply a confirmed value for that field.
+On a dungeon's **Quests** page, select **Pin Unaccepted Starts** to mark known pickup locations, including linked preceding steps. The button skips quests already in your log or completed. Hover a pin for the quest giver, quests, and dungeon. Press the button again to refresh the batch, or use it in another dungeon to replace the batch. Without TomTom, the pins last until you close the world map.
+
+Hover a timeline step for pickup and turn-in locations, guaranteed items, and pick-one rewards. Select the step to see the full details, including objectives and prerequisites. Hover an item in the details panel for its native tooltip. **Unavailable** means the client could not supply a confirmed value for that field.
 
 ## Test in Forever
 
 - Open **Dungeons**, select **Scarlet Monastery**, switch between **Quests** and **Rewards**, open a source quest, and use **Back**. Switch to **Zones** and back to check that each tab keeps its place.
+- With TomTom enabled, click **Pin Unaccepted Starts** on a dungeon with pickups in multiple zones. Check the tooltip and switch zones. Accept a pinned quest and refresh the batch to verify its title disappears. Repeat with TomTom disabled and close the map to check that the temporary pins clear.
 - Search a repeated title such as **The Defias Brotherhood**, open a result, and click a different timeline step.
 - Look up a branch or join such as **Big Game Hunter** (`208`) and a Forever-original quest. Follow the connectors and check the requirements.
+- Open a linear chain and a fork. Compare each node's XP and coin with its details and verify the chain total against the visible steps. In Browse and Active Chains, check that chain totals include earlier and alternate steps. Resize the journal and pan a wide fork to check that the reward values remain readable.
+- Hover an unaccepted quest node with item rewards. Check the pickup, turn-in, and guaranteed and pick-one sections, then click the node and inspect an item using its native tooltip. Switch steps while rewards are loading and verify that the previews and details follow the correct quest IDs.
 - Compare the panel with Blizzard's quest offer for a quest that awards coin or choice items. Switch quests quickly and verify that the reward details follow your selection.
 - Accept or turn in a quest in the displayed chain and check that its status changes.
 
