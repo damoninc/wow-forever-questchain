@@ -1,4 +1,15 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Button name="ForeverQuestChainActiveChainRowTemplate" inherits="ForeverQuestChainRowTemplate" virtual="true">
+        <Layers>
+            <Layer level="OVERLAY">
+                <FontString parentKey="coinText" inherits="GameFontHighlightSmall" justifyH="RIGHT" wordwrap="false">
+                    <Size x="211"/>
+                    <Anchors><Anchor point="TOPRIGHT" x="-8" y="-8"/></Anchors>
+                    <Color r="1" g="0.82" b="0.42"/>
+                </FontString>
+            </Layer>
+        </Layers>
+    </Button>
     <Frame name="ForeverQuestChainActiveChainsPageTemplate" inherits="ForeverQuestChainListPanelTemplate"
            mixin="ForeverQuestChainActiveChainsPageMixin" virtual="true"/>
 </Ui>

@@ -46,11 +46,13 @@ function WindowMixin.Initialize(frame, callbacks)
     questList:Initialize(catalogWidth, bodyHeight, callbacks)
     rewardPage:Initialize(catalogWidth, bodyHeight, callbacks.rewardPage)
     locationPage:Initialize(catalogWidth, bodyHeight, openCategory, callbacks.currentZone, callbacks.playerLevel)
-    activeChainsPage:Initialize(catalogWidth, bodyHeight, callbacks.openQuest)
+    activeChainsPage:Initialize(catalogWidth, bodyHeight, callbacks.openQuest, callbacks.chainCopper)
     timeline:Initialize(catalogWidth - detailWidth - panelGap, bodyHeight, {
         back = back, openLocations = openLocations, browseKinds = callbacks.browseKinds,
         openBrowseCategory = callbacks.openBrowseCategory, selectStep = callbacks.selectStep,
         openLinkedQuest = callbacks.openLinkedQuest, partyOnQuest = callbacks.partyOnQuest,
+        previewRewards = callbacks.previewRewards, coinTotal = callbacks.coinTotal,
+        previewQuestDetails = callbacks.previewQuestDetails,
     })
     questDetails:Initialize(detailWidth, bodyHeight, back)
 

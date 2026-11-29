@@ -20,6 +20,7 @@ local LocationQuestCatalog = ns.LocationQuestCatalog
 ---@field buildRewardCatalog fun(yieldWork: fun()): LocationRewardCatalog?
 ---@field schedule fun(delaySeconds: number, callback: function)
 ---@field createWindow fun(callbacks: table): table
+---@field showDungeonPickups fun(name: string, locations: QuestLocation[]): integer, boolean
 
 local function itemInRewards(rewardView, itemId)
     for _, field in ipairs({ rewardView.guaranteed, rewardView.choices }) do
@@ -71,7 +72,42 @@ function JournalController.New(dependencies)
         end
     end
 
-    local rewards = dependencies.newRewardLoader(showDetails)
+    local previewRefreshScheduled
+    local function refreshRewardPreviews()
+        if previewRefreshScheduled then return end
+        previewRefreshScheduled = true
+        schedule(0, function()
+            previewRefreshScheduled = false
+            if not window then return end
+            local page = window:Route().page
+            if page == "chain" then
+                window.timeline:UpdateRewards()
+            elseif page == "quests" or page == "search" then
+                window.questList:UpdateRewards()
+            elseif page == "activeChains" then
+                window.activeChains:UpdateRewards()
+            end
+        end)
+    end
+
+    local rewards = dependencies.newRewardLoader(function(id, rewardView)
+        showDetails(id, rewardView)
+        refreshRewardPreviews()
+    end)
+
+    local function chainCopper(chain, kind)
+        local ids, incomplete = {}, chain.missingSuccessor
+        for _, step in ipairs(chain.steps) do
+            local id = step.quest.id
+            if kind ~= "dungeons" or browseIndex:IsDungeonQuestVisible(id) then
+                ids[#ids + 1] = id
+                for _, parent in ipairs(chain.predecessors[id] or {}) do
+                    if not browseIndex:GetStep(parent) then incomplete = true end
+                end
+            end
+        end
+        return rewards:CopperTotal(ids, incomplete)
+    end
 
     local function refreshChain(scrollToId, newLevel)
         if not view then
@@ -89,8 +125,9 @@ function JournalController.New(dependencies)
     local function selectStep(id, scrollToId)
         selectedId = id
         window:OpenQuestPage()
+        local rewardView = rewards:Select(id)
         refreshChain(scrollToId)
-        showDetails(id, rewards:Select(id))
+        showDetails(id, rewardView)
     end
 
     local function openQuest(id, destination, context)
@@ -194,12 +231,17 @@ function JournalController.New(dependencies)
             for _, row in ipairs(page) do
                 local group, step = row.group, row.step
                 local quest = step.quest
+                local kind = browse.kind
                 local detail = group.standalone and (browse.kind == "dungeons" and "Dungeon quest" or "Quest")
                     or (row.status == "completed" and "Chain")
                     or ("Chain  /  %d/%d complete"):format(row.completed, #group.steps)
                 entries[#entries + 1] = {
                     title = group.title, id = group.standalone and quest.id or nil,
                     level = row.level, detail = detail, logStatus = row.status,
+                    coin = function()
+                        if group.standalone then return rewards:Preview(quest.id).copper end
+                        return chainCopper(group.chain, kind)
+                    end,
                     action = function()
                         openQuest(quest.id, step.destination, {
                             kind = browse.kind, category = browseIndex:Category(browse.kind, browse.category),
@@ -209,6 +251,26 @@ function JournalController.New(dependencies)
             end
         end
         window.questList:ShowBrowse(entries, message, offset, pageNumber, pageCount)
+    end
+
+    local function pinDungeonStarts()
+        if not browsing or browse.kind ~= "dungeons" then return end
+        local category = browseIndex and browse.category and browseIndex:Category("dungeons", browse.category)
+        if not category then
+            print("QuestChain: Dungeon quests are unavailable.")
+            return
+        end
+        local pins, missing = browseIndex:DungeonPickups(category.key, quests, questLogStatus)
+        local count, opened = dependencies.showDungeonPickups(category.name, pins)
+        if opened then window:Hide() end
+        if #pins == 0 and missing == 0 then
+            print("QuestChain: No unaccepted quest starts for " .. category.name .. ".")
+        elseif count == 0 and #pins > 0 then
+            print("QuestChain: Could not place quest start pins. Try again when the world map can open.")
+        else
+            print(("QuestChain: %s (%d pickup locations pinned, %d quests without coordinates).")
+                :format(category.name, count, missing))
+        end
     end
 
     local function showRewardCatalog(offset, sourceOffset)
@@ -364,6 +426,10 @@ function JournalController.New(dependencies)
         if not window then
             window = dependencies.createWindow({
                 search = search, openQuest = openQuest, selectStep = selectStep,
+                previewRewards = function(id) return rewards:Preview(id) end,
+                coinTotal = function(ids, incomplete) return rewards:CopperTotal(ids, incomplete) end,
+                chainCopper = chainCopper,
+                previewQuestDetails = function(id) return quests:GetDetails(id) end,
                 openJournalRoute = openJournalRoute,
                 categoryName = function(kind, key)
                     local category = browseIndex and browseIndex:Category(kind, key)
@@ -401,6 +467,7 @@ function JournalController.New(dependencies)
                     browse.page = browse.page + step
                     showBrowse(0)
                 end,
+                pinDungeonStarts = pinDungeonStarts,
                 rewardPage = {
                     openQuest = function(id, destination)
                         openQuest(id, destination, {
@@ -471,16 +538,20 @@ function JournalController.New(dependencies)
         if itemInRewards(rewardView, id) then
             showDetails(selectedId, rewardView)
         end
+        if window:Route().page == "chain" then window.timeline:UpdateHoverRewards(id) end
     end
 
     function controller:OnLevelUp(level)
-        refreshChain(nil, level)
+        playerLevel = level or character:GetLevel()
         rewards:Invalidate()
+        refreshChain(nil, playerLevel)
+        refreshRewardPreviews()
     end
 
     function controller:OnQuestProgressChanged(id)
-        refreshChain()
         rewards:Invalidate(id)
+        refreshChain()
+        refreshRewardPreviews()
         refreshQuestLists()
     end
 

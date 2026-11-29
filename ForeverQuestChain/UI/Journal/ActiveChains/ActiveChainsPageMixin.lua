@@ -13,13 +13,16 @@ local makeButton = Widgets.makeButton
 local hideAll = Widgets.hideAll
 local resetScroll = Widgets.resetScroll
 
-function ActiveChainsPage.Initialize(frame, width, height, openQuest)
+function ActiveChainsPage.Initialize(frame, width, height, openQuest, chainCopper)
     frame:SetSize(width, height)
     local body, scroll, contentWidth, title =
         Widgets.bindPanel(frame, width, "ACTIVE CHAINS")
     local rows, headers, collapsed = {}, {}, {}
     local groups, currentMessage, chainCount = {}, nil, 0
     local notice = label(body, "GameFontHighlightSmall", colors.muted, 6, 4, contentWidth - 12, "")
+    local function updateCoin(row)
+        row.coinText:SetText("Chain coin  " .. Widgets.coinText(chainCopper(row.step.chain, row.context.kind)))
+    end
 
     local render
     render = function()
@@ -61,8 +64,8 @@ function ActiveChainsPage.Initialize(frame, width, height, openQuest)
                     rowIndex = rowIndex + 1
                     local row = rows[rowIndex]
                     if not row then
-                        row = makeButton(body)
-                        row.title:SetPoint("TOPRIGHT", -8, -6)
+                        row = CreateFrame("Button", nil, body, "ForeverQuestChainActiveChainRowTemplate")
+                        row.title:SetPoint("TOPRIGHT", -227, -6)
                         row.meta:SetPoint("TOPRIGHT", -8, -24)
                         row:SetScript("OnClick", function(self)
                             openQuest(self.step.quest.id, self.step.destination, self.context)
@@ -82,6 +85,7 @@ function ActiveChainsPage.Initialize(frame, width, height, openQuest)
                     local context = (level and ("  /  Level " .. level) or "") .. (log.zone and ("  /  " .. log.zone) or "")
                     row.meta:SetText(status[1] .. "  /  " .. active .. "  /  " .. quest.title .. " (#" .. quest.id .. ")" .. context)
                     row.meta:SetTextColor(status[2], status[3], status[4])
+                    updateCoin(row)
                     row:Show()
                     y = y + 44
                 end
@@ -96,6 +100,13 @@ function ActiveChainsPage.Initialize(frame, width, height, openQuest)
     function page:Render(entries, message, count)
         groups, currentMessage, chainCount = entries, message, count or 0
         render()
+    end
+
+    function page:UpdateRewards()
+        for _, row in ipairs(rows) do
+            if not row:IsShown() then break end
+            updateCoin(row)
+        end
     end
 
     function page:Resize(newWidth, newHeight)

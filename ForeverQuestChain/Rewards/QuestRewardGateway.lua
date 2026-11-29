@@ -5,6 +5,7 @@
 ---@class QuestRewardAmount
 ---@field state QuestRewardState
 ---@field value number? Present for a known amount, including confirmed zero.
+---@field partial boolean? A known subtotal that excludes unavailable amounts.
 
 ---@class QuestRewardItem
 ---@field id integer

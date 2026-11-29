@@ -1,4 +1,15 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Button name="ForeverQuestChainQuestListRowTemplate" inherits="ForeverQuestChainRowTemplate" virtual="true">
+        <Layers>
+            <Layer level="OVERLAY">
+                <FontString parentKey="coinText" inherits="GameFontHighlightSmall" justifyH="LEFT" wordwrap="false">
+                    <Size x="132"/>
+                    <Anchors><Anchor point="TOPRIGHT" x="-144" y="-8"/></Anchors>
+                    <Color r="1" g="0.82" b="0.42"/>
+                </FontString>
+            </Layer>
+        </Layers>
+    </Button>
     <Frame name="ForeverQuestChainQuestListTemplate"
            mixin="ForeverQuestChainQuestListMixin" virtual="true">
         <Layers>
@@ -52,6 +63,10 @@
                     <KeyValue key="listTop" value="58" type="number"/>
                 </KeyValues>
                 <Frames>
+                    <Button parentKey="PinDungeonStarts" inherits="ForeverQuestChainControlTemplate" text="Pin Unaccepted Starts" hidden="true">
+                        <Size x="160" y="24"/>
+                        <Anchors><Anchor point="TOPLEFT" x="164" y="-5"/></Anchors>
+                    </Button>
                     <Button parentKey="NextPage" inherits="ForeverQuestChainControlTemplate" text="Next page">
                         <Size x="88" y="24"/>
                         <Anchors><Anchor point="TOPRIGHT" x="-25" y="-5"/></Anchors>
