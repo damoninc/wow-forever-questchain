@@ -4,6 +4,7 @@ ForeverQuestChainTimelinePageMixin = {}
 local TimelinePage = ForeverQuestChainTimelinePageMixin
 
 local Widgets = ns.Widgets
+local Timeline = ns.Timeline
 local colors = Widgets.colors
 local statuses = Widgets.statuses
 local panelInset = Widgets.panelInset
@@ -78,7 +79,7 @@ end
 
 function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks)
     chainPanel:SetSize(initialWidth, bodyHeight)
-    local chainBody, chainScroll, chainWidth =
+    local scrollChild, chainScroll, chainWidth =
         Widgets.bindPanel(chainPanel, initialWidth, "QUEST TIMELINE")
     local chainTitle, chainContext = chainPanel.ChainTitle, chainPanel.ChainContext
     chainTitle:SetWidth(chainWidth)
@@ -112,13 +113,39 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             scrollTimeline(self, delta)
         end
     end)
-    local chainLines = CreateFrame("Frame", nil, chainBody)
-    chainLines:SetAllPoints()
+    local chainBody = chainPanel.Canvas
+    chainBody:SetParent(scrollChild)
+    chainBody:SetPoint("TOP", scrollChild, "TOP")
+    chainBody:SetSize(chainWidth, 32)
+    local chainLines = chainBody.Lines
     local chainRows, connectors = {}, {}
     local chainIds, incomplete
     local hoveredRow, hoveredQuest, hoveredRewards
     local chainMessage = label(chainBody, "GameFontHighlightSmall", colors.muted, 2, 4, chainWidth - 4, "")
-    resetScroll(chainScroll, chainBody, 32, 0)
+    local zoom, zoomSlider = 1, chainPanel.Zoom
+    local function updateViewport(horizontalOffset, offset)
+        local scaledWidth = chainBody:GetWidth() * zoom
+        scrollChild:SetWidth(math.max(chainWidth, scaledWidth))
+        resetScroll(chainScroll, scrollChild, chainBody:GetHeight() * zoom, offset)
+        chainScroll:SetHorizontalScroll(math.max(0, math.min(horizontalOffset, chainScroll:GetHorizontalScrollRange())))
+        panHint:SetShown(scaledWidth > chainWidth)
+    end
+
+    updateViewport(0, 0)
+    zoomSlider:SetMinMaxValues(60, 140)
+    zoomSlider:SetValueStep(5)
+    zoomSlider:SetValue(100)
+    zoomSlider:SetScript("OnValueChanged", function(_, percent)
+        local scale = percent / 100
+        local x = Timeline.ZoomScrollOffset(chainScroll:GetHorizontalScroll(), chainWidth,
+            chainBody:GetWidth(), zoom, scale, true)
+        local y = Timeline.ZoomScrollOffset(chainScroll:GetVerticalScroll(), chainScroll:GetHeight(),
+            chainBody:GetHeight(), zoom, scale, false)
+        zoom = scale
+        chainBody:SetScale(zoom)
+        chainPanel.ZoomText:SetFormattedText("Zoom %d%%", percent)
+        updateViewport(x, y)
+    end)
 
     browseCrumb:SetScript("OnClick", callbacks.back)
     local page = chainPanel
@@ -190,7 +217,7 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             end
             kindCrumb:SetScript("OnClick", function() callbacks.openLocations(kind) end)
         end
-        local earlier = ns.Timeline.EarlierSteps(layout, selectedId)
+        local earlier = Timeline.EarlierSteps(layout, selectedId)
         if category then
             local trailWidth = browseCrumb:GetWidth() + kindCrumb:GetWidth()
                 + kindSeparator:GetUnboundedStringWidth() + categorySeparator:GetUnboundedStringWidth()
@@ -248,10 +275,9 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
                 partyById[quest.id] = callbacks.partyOnQuest(quest.id)
             end
         end
-        local layout = ns.Timeline.Layout(view, chainWidth, rewardLineHeight + (next(partyById) and partyLineHeight or 0))
+        local layout = Timeline.Layout(view, chainWidth, rewardLineHeight + (next(partyById) and partyLineHeight or 0))
         showChainNavigation(context, view, layout, selectedId)
         chainBody:SetWidth(layout.width)
-        panHint:SetShown(layout.width > chainWidth)
 
         local notices = {}
         if #view.missingIds > 0 then
@@ -308,8 +334,8 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             row:SetScript("OnClick", function() callbacks.selectStep(id) end)
             row:Show()
             if id == scrollToId then
-                offset = top + card.y - chainScroll:GetHeight() / 3
-                horizontalOffset = card.center - chainWidth / 2
+                offset = (top + card.y) * zoom - chainScroll:GetHeight() / 3
+                horizontalOffset = card.center * zoom - chainWidth / 2
             end
         end
 
@@ -346,8 +372,8 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             row:Show()
             y = y + 36
         end
-        resetScroll(chainScroll, chainBody, y, offset)
-        chainScroll:SetHorizontalScroll(math.max(0, math.min(horizontalOffset, chainScroll:GetHorizontalScrollRange())))
+        chainBody:SetHeight(y)
+        updateViewport(horizontalOffset, offset)
         self:UpdateRewards()
     end
 
@@ -368,7 +394,7 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             self:Render(lastView, lastSelected, lastStatuses, nil, lastContext)
         else
             chainBody:SetWidth(chainWidth)
-            updateScroll(chainScroll, offset)
+            updateViewport(chainScroll:GetHorizontalScroll(), offset)
         end
     end
 end

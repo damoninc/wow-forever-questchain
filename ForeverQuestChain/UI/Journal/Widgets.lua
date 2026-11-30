@@ -66,10 +66,6 @@ function Widgets.bindPanel(frame, width, heading)
     return content, scroll, contentWidth, title
 end
 
-local function makeButton(parent)
-    return CreateFrame("Button", nil, parent, "ForeverQuestChainRowTemplate")
-end
-
 local function makeControl(parent, title, width)
     local button = CreateFrame("Button", nil, parent, "ForeverQuestChainControlTemplate")
     button:SetWidth(width)
@@ -196,7 +192,6 @@ Widgets.partyLineHeight = partyLineHeight
 Widgets.fill = fill
 Widgets.font = font
 Widgets.label = label
-Widgets.makeButton = makeButton
 Widgets.makeControl = makeControl
 Widgets.setBreadcrumbText = setBreadcrumbText
 Widgets.setupCategoryMenu = setupCategoryMenu

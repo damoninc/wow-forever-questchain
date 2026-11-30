@@ -9,7 +9,6 @@ local itemFallbackIcon = Widgets.itemFallbackIcon
 local panelInset = Widgets.panelInset
 local label = Widgets.label
 local font = Widgets.font
-local makeButton = Widgets.makeButton
 local hideAll = Widgets.hideAll
 local resetScroll = Widgets.resetScroll
 local updateScroll = Widgets.updateScroll
@@ -55,17 +54,14 @@ function RewardPage.Initialize(frame, width, height, callbacks)
             local item = entry.item
             local row = itemRows[index]
             if not row then
-                row = makeButton(list)
-                row:SetSize(listWidth, 38)
+                row = CreateFrame("Button", nil, list, "ForeverQuestChainRewardItemRowTemplate")
+                row:SetWidth(listWidth)
                 row.title:ClearAllPoints()
                 row.title:SetPoint("TOPLEFT", 42, -6)
                 row.title:SetPoint("TOPRIGHT", -8, -6)
                 row.meta:ClearAllPoints()
                 row.meta:SetPoint("TOPLEFT", 42, -22)
                 row.meta:SetPoint("TOPRIGHT", -8, -22)
-                row.icon = row:CreateTexture(nil, "ARTWORK")
-                row.icon:SetPoint("LEFT", 5, 0)
-                row.icon:SetSize(28, 28)
                 row:SetScript("OnEnter", showTooltip)
                 row:SetScript("OnLeave", function() GameTooltip:Hide() end)
                 row:SetScript("OnHide", Widgets.hideOwnedTooltip)
@@ -74,16 +70,17 @@ function RewardPage.Initialize(frame, width, height, callbacks)
                 end)
                 itemRows[index] = row
             end
-            row:SetPoint("TOPLEFT", 0, -(index - 1) * 40)
+            row:SetPoint("TOPLEFT", 0, -(index - 1) * 38)
             row.reward = item
             row.title:SetText(item.name)
             local count = #entry.sources
             row.meta:SetText(count == 1 and entry.sources[1].quest.title or (count .. " quest sources"))
             row.icon:SetTexture(C_Item.GetItemIconByID(item.id) or itemFallbackIcon)
-            row.background:SetColorTexture(unpack(entry == selection and colors.selected or colors.card))
+            row.stripe:SetShown(index % 2 == 0)
+            row.selection:SetShown(selection and item.id == selection.item.id or false)
             row:Show()
         end
-        resetScroll(listScroll, list, message and 32 or #entries * 40, offset or 0)
+        resetScroll(listScroll, list, message and 32 or #entries * 38, offset or 0)
 
         local item = selection and selection.item
         local sourceOffset = item and selectedId == item.id and sourceScroll:GetVerticalScroll() or 0
@@ -97,17 +94,18 @@ function RewardPage.Initialize(frame, width, height, callbacks)
         if selection then
             for index, step in ipairs(selection.sources) do
                 local quest = step.quest
-                local row = sourceRows[index] or makeButton(sources)
+                local row = sourceRows[index] or CreateFrame("Button", nil, sources, "ForeverQuestChainListRowTemplate")
                 sourceRows[index] = row
                 row:SetPoint("TOPLEFT", 2, -y)
-                row:SetSize(sourceWidth - 4, 42)
+                row:SetSize(sourceWidth - 4, 40)
                 row.title:SetWidth(sourceWidth - 20)
                 row.meta:SetWidth(sourceWidth - 20)
                 row.title:SetText(quest.title)
-                row.meta:SetText("Open chain  /  #" .. quest.id .. (quest.level and ("  /  Level " .. quest.level) or ""))
+                row.meta:SetText("Quest #" .. quest.id .. (quest.level and ("  /  Level " .. quest.level) or ""))
+                row.stripe:SetShown(index % 2 == 0)
                 row:SetScript("OnClick", function() callbacks.openQuest(quest.id, step.destination) end)
                 row:Show()
-                y = y + 46
+                y = y + 40
             end
         end
         resetScroll(sourceScroll, sources, y, sourceOffset)

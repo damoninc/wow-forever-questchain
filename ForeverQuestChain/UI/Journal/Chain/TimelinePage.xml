@@ -56,12 +56,23 @@
                 <FontString parentKey="PanHint" inherits="GameFontHighlightSmall" justifyH="RIGHT" justifyV="TOP"
                             text="Shift+wheel to pan" hidden="true">
                     <Size x="150"/>
-                    <Anchors><Anchor point="TOPRIGHT" x="-12" y="-12"/></Anchors>
+                    <Anchors><Anchor point="TOPRIGHT" x="-227" y="-12"/></Anchors>
                     <Color r="0.76" g="0.73" b="0.66"/>
+                </FontString>
+                <FontString parentKey="ZoomText" inherits="GameFontNormalSmall" justifyH="RIGHT" text="Zoom 100%">
+                    <Size x="78"/>
+                    <Anchors><Anchor point="TOPRIGHT" x="-12" y="-12"/></Anchors>
                 </FontString>
             </Layer>
         </Layers>
         <Frames>
+            <Frame parentKey="Canvas">
+                <Frames><Frame parentKey="Lines" setAllPoints="true"/></Frames>
+            </Frame>
+            <Slider parentKey="Zoom" inherits="MinimalSliderTemplate">
+                <Size x="112" y="19"/>
+                <Anchors><Anchor point="TOPRIGHT" x="-101" y="-8"/></Anchors>
+            </Slider>
             <Button parentKey="BackCrumb" inherits="ForeverQuestChainBreadcrumbTemplate">
                 <Anchors><Anchor point="TOPLEFT" x="12" y="-77"/></Anchors>
             </Button>
