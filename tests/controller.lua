@@ -109,6 +109,7 @@ local function emit(event, ...)
 end
 
 assert(SLASH_FOREVERQUESTCHAIN1 == "/questchain" and callbacks == nil)
+assert(SLASH_FOREVERQUESTCHAIN2 == "/qc", "Register /qc as a QuestChain alias")
 assert(catalogReads == 0 and #timers == 0, "Wait for the player identity before scheduling the catalog")
 emit("PLAYER_LOGIN")
 emit("PLAYER_LOGIN")

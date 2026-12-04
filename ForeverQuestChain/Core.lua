@@ -2,6 +2,7 @@ local _, ns = ...
 
 local supported, startupError = ns.QuestieQuestRepository.CheckContract(LibQuestieDB)
 SLASH_FOREVERQUESTCHAIN1 = "/questchain"
+SLASH_FOREVERQUESTCHAIN2 = "/qc"
 if not supported then
     SlashCmdList.FOREVERQUESTCHAIN = function()
         print("QuestChain: " .. startupError)
