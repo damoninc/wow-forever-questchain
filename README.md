@@ -1,6 +1,18 @@
 # QuestChain for WoW: Forever
 
-QuestChain is an in-game quest-chain reference for **WoW: Forever**. Look up a quest before accepting it to see where the chain starts, what unlocks the next step, and what the chain offers. Follow your character's progress and inspect XP, coin, reputation, and item rewards without leaving the game.
+**Pick a dungeon, check its rewards, and pin the quests you still need to pick up.** QuestChain shows where quest chains start in WoW: Forever, including prerequisites outside the dungeon.
+
+Look up quests to see what unlocks each step, follow branches, and track your progress alongside XP, coin, reputation, and item rewards.
+
+[Download QuestChain](https://github.com/damoninc/wow-forever-questchain/releases/latest) · [Install instructions](#install)
+
+## Try it with Scarlet Monastery
+
+1. Type `/qc` or click the minimap book icon to open QuestChain.
+2. Open **Dungeons**, choose **Scarlet Monastery**, and select **Rewards**. Pick a source quest to see its chain, then click **Back**.
+3. Switch to **Quests** and click **Pin Unaccepted Starts**. The batch pins known pickup locations, including for earlier steps outside the dungeon. It skips quests already in your log or completed.
+
+TomTom adds waypoints when enabled. Without it, the batch pins clear when you close the world map.
 
 ## Install
 
