@@ -10,6 +10,16 @@ local optionalLabels = {
     substitute = "Prerequisite alternative",
 }
 
+function Timeline.ZoomScrollOffset(offset, viewportExtent, canvasExtent, previousScale, scale, centered)
+    local previousInset, inset = 0, 0
+    if centered then
+        previousInset = math.max(0, (viewportExtent - canvasExtent * previousScale) / 2)
+        inset = math.max(0, (viewportExtent - canvasExtent * scale) / 2)
+    end
+    local midpoint = viewportExtent / 2
+    return (offset + midpoint - previousInset) * scale / previousScale + inset - midpoint
+end
+
 local function reaches(from, target, visited)
     if from == target then
         return true

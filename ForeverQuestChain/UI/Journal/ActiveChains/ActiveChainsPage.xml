@@ -1,11 +1,27 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
-    <Button name="ForeverQuestChainActiveChainRowTemplate" inherits="ForeverQuestChainRowTemplate" virtual="true">
+    <Button name="ForeverQuestChainActiveChainHeaderTemplate" inherits="ForeverQuestChainListRowTemplate" virtual="true">
+        <Size y="28"/>
+        <Layers>
+            <Layer level="ARTWORK">
+                <Texture setAllPoints="true">
+                    <Color r="0.24" g="0.18" b="0.11"/>
+                </Texture>
+            </Layer>
+        </Layers>
+    </Button>
+
+    <Button name="ForeverQuestChainActiveChainRowTemplate" inherits="ForeverQuestChainListRowTemplate" virtual="true">
+        <Size y="42"/>
         <Layers>
             <Layer level="OVERLAY">
                 <FontString parentKey="coinText" inherits="GameFontHighlightSmall" justifyH="RIGHT" wordwrap="false">
                     <Size x="211"/>
                     <Anchors><Anchor point="TOPRIGHT" x="-8" y="-8"/></Anchors>
                     <Color r="1" g="0.82" b="0.42"/>
+                </FontString>
+                <FontString parentKey="logStatus" inherits="GameFontHighlightSmall" justifyH="RIGHT" wordwrap="false">
+                    <Size x="211"/>
+                    <Anchors><Anchor point="TOPRIGHT" x="-8" y="-24"/></Anchors>
                 </FontString>
             </Layer>
         </Layers>

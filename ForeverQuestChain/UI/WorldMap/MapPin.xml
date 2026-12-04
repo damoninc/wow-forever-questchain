@@ -1,10 +1,23 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
-    <Frame name="ForeverQuestChainMapPinTemplate" mixin="ForeverQuestChainMapPinMixin" enableMouseMotion="true" virtual="true">
+    <Frame name="ForeverQuestChainMapPinTemplate" mixin="ForeverQuestChainMapPinMixin" enableMouse="false" virtual="true">
         <Size x="30" y="30"/>
         <Layers>
             <Layer level="ARTWORK">
-                <Texture atlas="Waypoint-MapPin-Untracked" setAllPoints="true"/>
+                <Texture parentKey="Guide" hidden="true">
+                    <Size x="2" y="8"/>
+                    <Color r="1" g="0.79" b="0.2" a="0.85"/>
+                </Texture>
             </Layer>
         </Layers>
+        <Frames>
+            <Button parentKey="Marker" enableMouseMotion="true">
+                <Size x="30" y="30"/>
+                <Layers>
+                    <Layer level="ARTWORK">
+                        <Texture atlas="Waypoint-MapPin-Untracked" setAllPoints="true"/>
+                    </Layer>
+                </Layers>
+            </Button>
+        </Frames>
     </Frame>
 </Ui>

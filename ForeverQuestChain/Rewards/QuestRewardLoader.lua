@@ -8,7 +8,7 @@ ns.QuestRewardLoader = QuestRewardLoader
 local previewBatchSize, previewBatchDelay = 8, 0.1
 
 ---@param state QuestRewardState
----@return QuestRewardView
+---@return QuestLiveRewards
 local function emptyView(state)
     return {
         xp = { state = state },
@@ -18,13 +18,28 @@ local function emptyView(state)
     }
 end
 
+---@param live QuestLiveRewards
+---@param reputation QuestReputationRewards
+---@return QuestRewardView
+local function rewardView(live, reputation)
+    return {
+        xp = live.xp,
+        copper = live.copper,
+        guaranteed = live.guaranteed,
+        choices = live.choices,
+        reputation = reputation,
+    }
+end
+
 ---@param gateway QuestRewardGateway
+---@param sources RewardSourceRepository
 ---@param schedule fun(delaySeconds: number, callback: fun())
 ---@param onUpdate fun(questId: integer, view: QuestRewardView)
 ---@return QuestRewardLoader
-function QuestRewardLoader.New(gateway, schedule, onUpdate)
+function QuestRewardLoader.New(gateway, sources, schedule, onUpdate)
     return setmetatable({
         gateway = gateway,
+        sources = sources,
         schedule = schedule,
         onUpdate = onUpdate,
         cache = {},
@@ -36,14 +51,24 @@ end
 
 function QuestRewardLoader:Get(id)
     local entry = self.cache[id]
-    return entry and entry.view or emptyView("unavailable")
+    return entry and entry.view or rewardView(emptyView("unavailable"), { state = "unavailable" })
 end
 
 ---@private
-function QuestRewardLoader:Finish(id, view, retry)
+function QuestRewardLoader:Store(id, live, retry, queued)
+    local previous = self.cache[id]
+    local reputation = previous and previous.view.reputation or self.sources:GetQuestReputation(id)
+    local entry = { id = id, view = rewardView(live, reputation), retry = retry, queued = queued }
+    self.cache[id] = entry
+    return entry
+end
+
+---@private
+function QuestRewardLoader:Finish(id, live, retry)
     self.pending[id] = nil
-    self.cache[id] = { view = view, retry = retry }
+    local view = self:Store(id, live, retry).view
     self.onUpdate(id, view)
+    return view
 end
 
 ---@private
@@ -51,16 +76,14 @@ function QuestRewardLoader:Start(id, notifyReady)
     local ready = self.gateway:Read(id, false)
     if ready then
         if notifyReady then
-            self:Finish(id, ready)
-        else
-            self.cache[id] = { view = ready }
+            return self:Finish(id, ready)
         end
-        return ready
+        return self:Store(id, ready).view
     end
 
     local request = {}
     self.pending[id] = request
-    self.cache[id] = { view = emptyView("loading") }
+    self:Store(id, emptyView("loading"))
     self.schedule(3, function()
         if self.pending[id] == request then
             local result = self.gateway:Read(id, false)
@@ -96,8 +119,7 @@ end
 
 function QuestRewardLoader:Preview(id)
     if not self.cache[id] then
-        local entry = { id = id, view = emptyView("loading"), queued = true }
-        self.cache[id] = entry
+        local entry = self:Store(id, emptyView("loading"), nil, true)
         self.previewQueue[#self.previewQueue + 1] = entry
         self:SchedulePreviews()
     end

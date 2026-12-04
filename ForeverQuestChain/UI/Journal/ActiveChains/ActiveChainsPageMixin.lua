@@ -9,7 +9,6 @@ local statuses = Widgets.statuses
 local updateScroll = Widgets.updateScroll
 local panelInset = Widgets.panelInset
 local label = Widgets.label
-local makeButton = Widgets.makeButton
 local hideAll = Widgets.hideAll
 local resetScroll = Widgets.resetScroll
 
@@ -36,7 +35,7 @@ function ActiveChainsPage.Initialize(frame, width, height, openQuest, chainCoppe
         for index, group in ipairs(groups) do
             local header = headers[index]
             if not header then
-                header = makeButton(body)
+                header = CreateFrame("Button", nil, body, "ForeverQuestChainActiveChainHeaderTemplate")
                 header.title:ClearAllPoints()
                 header.title:SetPoint("LEFT", 8, 0)
                 header.title:SetPoint("RIGHT", -8, 0)
@@ -51,22 +50,22 @@ function ActiveChainsPage.Initialize(frame, width, height, openQuest, chainCoppe
             header.groupKey = group.key
             header:ClearAllPoints()
             header:SetPoint("TOPLEFT", 0, -y)
-            header:SetSize(contentWidth, 30)
+            header:SetWidth(contentWidth)
             local count = #group.rows
             local countText = count == 1 and "1 chain" or (count .. " chains")
             local kind = group.kind == "dungeons" and "Dungeon" or "Zone"
             header.title:SetText((collapsed[group.key] and "+  " or "-  ") .. group.category.name
                 .. "  /  " .. kind .. "  /  " .. countText)
             header:Show()
-            y = y + 34
+            y = y + header:GetHeight()
             if not collapsed[group.key] then
-                for _, entry in ipairs(group.rows) do
+                for groupRowIndex, entry in ipairs(group.rows) do
                     rowIndex = rowIndex + 1
                     local row = rows[rowIndex]
                     if not row then
                         row = CreateFrame("Button", nil, body, "ForeverQuestChainActiveChainRowTemplate")
                         row.title:SetPoint("TOPRIGHT", -227, -6)
-                        row.meta:SetPoint("TOPRIGHT", -8, -24)
+                        row.meta:SetPoint("TOPRIGHT", -227, -24)
                         row:SetScript("OnClick", function(self)
                             openQuest(self.step.quest.id, self.step.destination, self.context)
                         end)
@@ -76,18 +75,20 @@ function ActiveChainsPage.Initialize(frame, width, height, openQuest, chainCoppe
                     row.context = { kind = group.kind, category = group.category }
                     row:ClearAllPoints()
                     row:SetPoint("TOPLEFT", 12, -y)
-                    row:SetSize(contentWidth - 12, 42)
+                    row:SetWidth(contentWidth - 12)
+                    row.stripe:SetShown(groupRowIndex % 2 == 0)
                     row.title:SetText(entry.title)
                     local quest, log = entry.step.quest, entry.log
                     local status = statuses[log.status]
                     local active = entry.count == 1 and "1 active step" or (entry.count .. " active steps")
                     local level = log.level or quest.level
                     local context = (level and ("  /  Level " .. level) or "") .. (log.zone and ("  /  " .. log.zone) or "")
-                    row.meta:SetText(status[1] .. "  /  " .. active .. "  /  " .. quest.title .. " (#" .. quest.id .. ")" .. context)
-                    row.meta:SetTextColor(status[2], status[3], status[4])
+                    row.meta:SetText(quest.title .. " (#" .. quest.id .. ")" .. context)
+                    row.logStatus:SetText(status[1] .. "  /  " .. active)
+                    row.logStatus:SetTextColor(status[2], status[3], status[4])
                     updateCoin(row)
                     row:Show()
-                    y = y + 44
+                    y = y + row:GetHeight()
                 end
             end
             y = y + 6

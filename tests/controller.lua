@@ -11,6 +11,7 @@ local quests = {
     [11] = { name = "First step", nextQuestInChain = 12, zoneOrSort = 1584, requiredLevel = 31 },
     [12] = { name = "Next step", preQuestSingle = { 11 } },
     [13] = { name = "Mage branch", parentQuest = 11, requiredClasses = 128 },
+    [14] = { name = "Spire step", preQuestSingle = { 12 }, zoneOrSort = 1583 },
 }
 
 SlashCmdList = {}
@@ -23,6 +24,7 @@ C_QuestLog = {
     IsQuestFlaggedCompleted = function(id) return completed[id] end,
     RequestLoadQuestByID = function(id) requests[#requests + 1] = id end,
 }
+C_Reputation = { GetFactionDataByID = function(id) return id == 72 and { name = "Stormwind" } end }
 Menu = { ModifyMenu = function(name, handler) handlers[name] = handler end }
 function CreateFrame()
     return {
@@ -46,9 +48,10 @@ function GetQuestLogRewardInfo(_, questId) return "Reward", 1, 1, nil, nil, 100 
 LibQuestieDB = {
     RequireContract = function(version) return version == 1 end,
     Quest = {
+        reputationReward = function(id) return id == 11 and { { 72, 250 } } or { { 47, 100 } } end,
         GetAllIds = function()
             catalogReads = catalogReads + 1
-            return { 11, 12, 13 }
+            return { 11, 12, 13, 14 }
         end,
         Exists = function(id) return quests[id] ~= nil end,
         GetAll = function(id, keys)
@@ -85,7 +88,7 @@ ns.Window = { New = function(actions)
             UpdateHoverRewards = noop,
         },
         questDetails = { Render = function(_, quest, rewards, requirements)
-            details = { id = quest.id, xp = rewards.xp, requirements = requirements }
+            details = { id = quest.id, xp = rewards.xp, reputation = rewards.reputation, requirements = requirements }
         end },
     }
 end }
@@ -94,7 +97,7 @@ end }
 for entry in io.lines("ForeverQuestChain/ForeverQuestChain.toc") do
     local file = entry:match("^%s*(.-)%s*$"):gsub("\\", "/")
     if file:match("%.lua$") and (not file:match("^UI/")
-        or file == "UI/Journal/JournalController.lua" or file == "UI/QuestLog/QuestLog.lua"
+        or file == "UI/Journal/JournalController.lua" or file == "UI/QuestLog/QuestLog.lua" or file == "UI/WorldMap/Map.lua"
         or file == "UI/Journal/Chain/QuestRequirementsText.lua") then
         assert(loadfile("ForeverQuestChain/" .. file))("ForeverQuestChain", ns)
     end
@@ -106,17 +109,20 @@ local function emit(event, ...)
 end
 
 assert(SLASH_FOREVERQUESTCHAIN1 == "/questchain" and callbacks == nil)
+assert(SLASH_FOREVERQUESTCHAIN2 == "/qc", "Register /qc as a QuestChain alias")
 assert(catalogReads == 0 and #timers == 0, "Wait for the player identity before scheduling the catalog")
 emit("PLAYER_LOGIN")
 emit("PLAYER_LOGIN")
 assert(#timers == 1 and catalogReads == 0, "Login queues one background build")
 table.remove(timers, 1)()
-assert(catalogReads == 1 and starterReads == 3 and callbacks == nil,
+assert(catalogReads == 1 and starterReads == 4 and callbacks == nil,
     "Build the quest and location indexes before creating the journal window")
 handlers.MENU_QUEST_MAP_LOG_TITLE({ questID = 11 }, {
     CreateButton = function(_, _, click) click() end,
 })
 assert(details.id == 11 and details.xp.state == "loading" and requests[1] == 11)
+assert(details.reputation.value[1].name == "Stormwind" and details.reputation.value[1].amount == 250,
+    "Recorded reputation is available while live rewards load")
 assert(callbacks.previewRewards(12).xp.state == "loading")
 assert(callbacks.coinTotal({ 11, 12 }).state == "loading")
 
@@ -127,6 +133,8 @@ emit("QUEST_DATA_LOAD_RESULT", 11, true)
 assert(details.id == 12 and details.xp.state == "loading")
 emit("QUEST_DATA_LOAD_RESULT", 12, true)
 assert(details.id == 12 and details.xp.value == 120)
+assert(details.reputation.value[1].factionId == 47 and details.reputation.value[1].amount == 100,
+    "Reputation stays with the quest ID when live rewards arrive out of order")
 assert(callbacks.previewRewards(11).copper.value == 11100, "The earlier reply still fills its own node")
 assert(callbacks.coinTotal({ 11, 12 }).value == 22300, "Timeline coin includes both quests")
 table.remove(timers)()
@@ -159,11 +167,18 @@ assert(not showOutliers, "The zone toggle should not change the dungeon toggle")
 assert(#browseEntries == 1, "The dungeon has one applicable chain")
 emit("QUEST_DATA_LOAD_RESULT", 12, true)
 local dungeonCoin = browseEntries[1].coin()
-assert(dungeonCoin.state == "known" and dungeonCoin.value == 22300 and not dungeonCoin.partial,
-    "The dungeon row totals its eligible chain steps, including the step outside the dungeon")
+assert(dungeonCoin.state == "known" and dungeonCoin.value == 11100 and not dungeonCoin.partial,
+    "The source dungeon row totals the local section")
 browseEntries[1].action()
 assert(statuses[11] and statuses[12] and not statuses[13],
     "Opening a chain from the dungeon applies the player's class to its timeline")
+currentRoute = { page = "quests", kind = "dungeons", key = 1583 }
+callbacks.openJournalRoute(currentRoute)
+assert(#browseEntries == 1 and browseEntries[1].title == "Next step")
+assert(browseEntries[1].requirements[1].links[1].text == "Requires First step")
+browseEntries[1].requirements[1].links[1].action()
+assert(details.id == 11 and statuses[12] and statuses[14],
+    "The prerequisite link opens the full timeline at the source quest")
 currentRoute = zoneRoute
 callbacks.openJournalRoute(zoneRoute)
 assert(showOutliers, "Return to the zone with its outlier preference intact")

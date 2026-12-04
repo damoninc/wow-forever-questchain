@@ -1,10 +1,20 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
-    <Button name="ForeverQuestChainQuestListRowTemplate" inherits="ForeverQuestChainRowTemplate" virtual="true">
+    <Button name="ForeverQuestChainQuestPrerequisiteTemplate" virtual="true">
         <Layers>
             <Layer level="OVERLAY">
-                <FontString parentKey="coinText" inherits="GameFontHighlightSmall" justifyH="LEFT" wordwrap="false">
-                    <Size x="132"/>
-                    <Anchors><Anchor point="TOPRIGHT" x="-144" y="-8"/></Anchors>
+                <FontString parentKey="Label" inherits="GameFontHighlightSmall" justifyH="LEFT" justifyV="MIDDLE" wordwrap="true">
+                    <Anchors><Anchor point="LEFT"/><Anchor point="RIGHT"/></Anchors>
+                </FontString>
+            </Layer>
+        </Layers>
+        <HighlightTexture atlas="auctionhouse-ui-row-highlight" alphaMode="ADD" setAllPoints="true"/>
+    </Button>
+    <Button name="ForeverQuestChainQuestListRowTemplate" inherits="ForeverQuestChainListRowTemplate" virtual="true">
+        <Layers>
+            <Layer level="OVERLAY">
+                <FontString parentKey="coinText" inherits="GameFontHighlightSmall" justifyH="RIGHT" wordwrap="false">
+                    <Size x="112"/>
+                    <Anchors><Anchor point="TOPRIGHT" x="-154" y="-8"/></Anchors>
                     <Color r="1" g="0.82" b="0.42"/>
                 </FontString>
             </Layer>
@@ -59,6 +69,24 @@
             </DropdownButton>
             <Frame parentKey="Results" inherits="ForeverQuestChainListPanelTemplate">
                 <Anchors><Anchor point="TOPLEFT" y="-85"/></Anchors>
+                <Layers>
+                    <Layer level="ARTWORK">
+                        <Texture>
+                            <Size y="23"/>
+                            <Anchors>
+                                <Anchor point="TOPLEFT" x="10" y="-32"/>
+                                <Anchor point="TOPRIGHT" x="-26" y="-32"/>
+                            </Anchors>
+                            <Color r="0.21" g="0.16" b="0.10" a="0.95"/>
+                        </Texture>
+                    </Layer>
+                    <Layer level="OVERLAY">
+                        <FontString parentKey="CoinHeading" inherits="GameFontNormalSmall" justifyH="RIGHT" text="Coin">
+                            <Size x="112"/>
+                            <Anchors><Anchor point="TOPRIGHT" x="-180" y="-37"/></Anchors>
+                        </FontString>
+                    </Layer>
+                </Layers>
                 <KeyValues>
                     <KeyValue key="listTop" value="58" type="number"/>
                 </KeyValues>

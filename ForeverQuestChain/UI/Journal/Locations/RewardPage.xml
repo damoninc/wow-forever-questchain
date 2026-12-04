@@ -1,4 +1,16 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Button name="ForeverQuestChainRewardItemRowTemplate" inherits="ForeverQuestChainListRowTemplate" virtual="true">
+        <Size y="38"/>
+        <Layers>
+            <Layer level="ARTWORK">
+                <Texture parentKey="icon">
+                    <Size x="28" y="28"/>
+                    <Anchors><Anchor point="LEFT" x="6"/></Anchors>
+                </Texture>
+            </Layer>
+        </Layers>
+    </Button>
+
     <Frame name="ForeverQuestChainRewardPageTemplate"
            mixin="ForeverQuestChainRewardPageMixin" virtual="true">
         <Layers>

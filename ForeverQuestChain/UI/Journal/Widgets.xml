@@ -47,6 +47,28 @@
         <HighlightTexture file="Interface\QuestFrame\UI-QuestTitleHighlight" alphaMode="ADD"/>
     </Button>
 
+    <Button name="ForeverQuestChainListRowTemplate" inherits="ForeverQuestChainRowTemplate" virtual="true">
+        <Layers>
+            <Layer level="BACKGROUND" textureSubLevel="1">
+                <Texture parentKey="stripe" setAllPoints="true" hidden="true">
+                    <Color r="1" g="1" b="1" a="0.045"/>
+                </Texture>
+            </Layer>
+            <Layer level="BORDER">
+                <Texture parentKey="selection" atlas="auctionhouse-ui-row-select" alphaMode="ADD" setAllPoints="true" hidden="true"/>
+                <Texture>
+                    <Size y="1"/>
+                    <Anchors>
+                        <Anchor point="BOTTOMLEFT"/>
+                        <Anchor point="BOTTOMRIGHT"/>
+                    </Anchors>
+                    <Color r="0.59" g="0.49" b="0.33" a="0.24"/>
+                </Texture>
+            </Layer>
+        </Layers>
+        <HighlightTexture atlas="auctionhouse-ui-row-highlight" alphaMode="ADD" setAllPoints="true"/>
+    </Button>
+
     <Button name="ForeverQuestChainBreadcrumbTemplate" virtual="true">
         <Size y="22"/>
         <Layers>

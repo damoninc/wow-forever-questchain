@@ -79,15 +79,14 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
     local idHeading = label(resultPanel, "GameFontNormalSmall", colors.muted, 0, 37, 77, "Quest ID")
     local levelHeading = label(resultPanel, "GameFontNormalSmall", colors.muted, 0, 37, 60, "Level")
     local zoneTitle = label(resultPanel, "GameFontNormalSmall", colors.muted, 0, 37, 170, "Zone")
-    local coinHeading = label(resultPanel, "GameFontNormalSmall", colors.accent, 0, 37, 132, "Coin")
+    local coinHeading = resultPanel.CoinHeading
     local statusTitle = label(resultPanel, "GameFontNormalSmall", colors.accent, 0, 37, 140, "Quest log")
     local function layoutResultHeadings()
-        idX, levelX, zoneX, statusX = resultWidth - 607, resultWidth - 522, resultWidth - 454, resultWidth - 140
+        idX, levelX, zoneX, statusX = resultWidth - 572, resultWidth - 500, resultWidth - 448, resultWidth - 140
         questHeading:SetWidth(idX - 20)
         idHeading:SetPoint("TOPLEFT", idX + 10, -37)
         levelHeading:SetPoint("TOPLEFT", levelX + 10, -37)
         zoneTitle:SetPoint("TOPLEFT", zoneX + 10, -37)
-        coinHeading:SetPoint("TOPLEFT", statusX - 126, -37)
         statusTitle:SetPoint("TOPLEFT", statusX + 10, -37)
     end
     layoutResultHeadings()
@@ -168,8 +167,38 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
         row.partyStatus:SetPoint("TOPLEFT", statusX, -24)
         local height = math.max(29, row.title:GetStringHeight() + 14)
         if row.partyNames then height = math.max(height, 24 + partyLineHeight) end
+        for _, button in ipairs(row.prerequisites) do
+            if not button:IsShown() then break end
+            button:SetPoint("TOPLEFT", 18, -height)
+            button:SetWidth(resultWidth - 36)
+            local lineHeight = math.max(18, button.Label:GetStringHeight() + 4)
+            button:SetHeight(lineHeight)
+            height = height + lineHeight
+        end
         row:SetSize(resultWidth, height)
-        return y + height + 2
+        return y + height
+    end
+
+    local function showPrerequisites(row, requirements)
+        hideAll(row.prerequisites)
+        local index = 0
+        local function add(text, action)
+            index = index + 1
+            local button = row.prerequisites[index]
+            if not button then
+                button = CreateFrame("Button", nil, row, "ForeverQuestChainQuestPrerequisiteTemplate")
+                row.prerequisites[index] = button
+            end
+            button.Label:SetText(text)
+            button.Label:SetTextColor(unpack(action and colors.accent or colors.muted))
+            button:EnableMouse(action ~= nil)
+            button:SetScript("OnClick", action)
+            button:Show()
+        end
+        for _, requirement in ipairs(requirements or {}) do
+            if requirement.heading then add(requirement.heading) end
+            for _, link in ipairs(requirement.links) do add(link.text, link.action) end
+        end
     end
 
     local function showResultRow(index, y, entry)
@@ -184,9 +213,11 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
             row.level = label(row, "GameFontHighlightSmall", colors.muted, levelX, 8, zoneX - levelX - 8, "")
             row.logStatus = label(row, "GameFontHighlight", colors.muted, statusX, 7, resultWidth - statusX - 8, "")
             addPartyStatus(row, statusX, 24, resultWidth - statusX - 8)
+            row.prerequisites = {}
             resultRows[index] = row
         end
         row.title:SetText(entry.title)
+        row.stripe:SetShown(index % 2 == 0)
         row.questId:SetText(entry.id and ("#" .. entry.id) or "")
         row.level:SetText(entry.level and tostring(entry.level) or "")
         row.meta:SetText(entry.detail or "")
@@ -201,6 +232,7 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
         row.coin = entry.coin
         row.coinText:SetText(Widgets.coinText(row.coin()))
         setPartyStatus(row, entry.party)
+        showPrerequisites(row, entry.requirements)
         local nextY = layoutResultRow(row, y)
         row:Show()
         return nextY
