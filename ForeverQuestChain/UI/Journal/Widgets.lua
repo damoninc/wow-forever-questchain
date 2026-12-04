@@ -159,6 +159,16 @@ function Widgets.coinText(field)
     return field.partial and (amount .. " (partial)") or amount
 end
 
+function Widgets.reputationAmountText(amount)
+    local magnitude = math.abs(amount)
+    local value = magnitude % 1 == 0 and BreakUpLargeNumbers(magnitude) or tostring(magnitude)
+    return (amount > 0 and "+" or "-") .. value
+end
+
+function Widgets.reputationText(change)
+    return Widgets.reputationAmountText(change.amount) .. "  " .. (change.name or ("Faction #" .. change.factionId))
+end
+
 function Widgets.locationText(location)
     local value = location.name
     if location.zone then value = value .. "  /  " .. location.zone end

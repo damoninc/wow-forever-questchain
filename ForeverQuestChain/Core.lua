@@ -10,6 +10,7 @@ if not supported then
 end
 
 local mapMetadata = ns.ForeverMapMetadata.New()
+ns.Map.Initialize(mapMetadata)
 local characterState = ns.ForeverCharacterQuestState.New()
 local rewardGateway = ns.ForeverQuestRewardGateway.New()
 local schedule = C_Timer.After
@@ -17,7 +18,7 @@ local schedule = C_Timer.After
 local locationLookup = ns.QuestieLocationLookup.New(LibQuestieDB, mapMetadata)
 local questRepository = ns.QuestieQuestRepository.New(LibQuestieDB, locationLookup)
 local locationRepository = ns.QuestieQuestLocationRepository.New(LibQuestieDB, locationLookup)
-local rewardSources = ns.QuestieRewardSourceRepository.New(LibQuestieDB)
+local rewardSources = ns.QuestieRewardSourceRepository.New(LibQuestieDB, ns.ForeverQuestRewardGateway.GetFactionName)
 local questIndex = ns.QuestIndex.New(questRepository, characterState)
 local questProgress = ns.QuestProgress.New(questIndex, characterState)
 
@@ -36,7 +37,9 @@ local controller = ns.JournalController.New({
             questIndex, locationRepository, mapMetadata, yieldWork, characterState:GetIdentity().classToken)
     end,
     buildRewardCatalog = function(yieldWork) return ns.LocationRewardCatalog.Build(rewardSources, yieldWork) end,
-    newRewardLoader = function(onUpdate) return ns.QuestRewardLoader.New(rewardGateway, schedule, onUpdate) end,
+    newRewardLoader = function(onUpdate)
+        return ns.QuestRewardLoader.New(rewardGateway, rewardSources, schedule, onUpdate)
+    end,
     schedule = schedule,
     createWindow = ns.Window.New,
     showDungeonPickups = function(name, locations) return ns.Map.ShowDungeonPickups(name, locations) end,

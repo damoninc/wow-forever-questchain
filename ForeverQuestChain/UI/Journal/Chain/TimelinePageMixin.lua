@@ -18,7 +18,10 @@ local resetScroll = Widgets.resetScroll
 local setPartyStatus = Widgets.setPartyStatus
 
 local cardEdge = { edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 }
-local rewardLineHeight = 29
+local rewardLineHeight = 43
+local xpColor = { 0.82, 0.77, 1 }
+local coinColor = { 1, 0.82, 0.42 }
+local reputationColor = { 0.56, 0.86, 0.66 }
 
 local function addLocations(tooltip, heading, locations)
     tooltip:AddLine(heading)
@@ -52,6 +55,15 @@ local function showQuestTooltip(row, quest, rewards)
     if rewards.choices.state ~= "known" or #rewards.choices.value > 0 then
         addItems(GameTooltip, "Choose one", rewards.choices)
     end
+    local reputation = rewards.reputation
+    if reputation.state ~= "known" then
+        GameTooltip:AddLine("Reputation  " .. Widgets.rewardStatus(reputation), 1, 1, 1)
+    elseif #reputation.value > 0 then
+        GameTooltip:AddLine("Reputation")
+        for _, change in ipairs(reputation.value) do
+            GameTooltip:AddLine(Widgets.reputationText(change), 1, 1, 1, true)
+        end
+    end
     if row.partyNames then
         GameTooltip:AddLine("Party members on this quest")
         for _, name in ipairs(row.partyNames) do GameTooltip:AddLine(name, 1, 1, 1) end
@@ -59,12 +71,36 @@ local function showQuestTooltip(row, quest, rewards)
     GameTooltip:Show()
 end
 
+local function showRewardLine(line, value, color)
+    line:SetText(value)
+    line:SetTextColor(unpack(color))
+    line:Show()
+end
+
 local function updateNodeRewards(row, rewards)
-    local xp = rewards.xp
-    local xpText = xp.state == "known" and BreakUpLargeNumbers(xp.value) or Widgets.rewardStatus(xp)
-    row.xpText:SetText("XP  " .. xpText)
-    local coinText = Widgets.coinText(rewards.copper)
-    row.coinText:SetText(rewards.copper.state == "known" and coinText or ("Coin  " .. coinText))
+    local lines, count = row.rewardLines, 0
+    local xp, copper = rewards.xp, rewards.copper
+    if xp.state == "known" and xp.value > 0 then
+        count = count + 1
+        showRewardLine(lines[count], "XP  " .. BreakUpLargeNumbers(xp.value), xpColor)
+    end
+    if copper.state == "known" and copper.value > 0 then
+        count = count + 1
+        showRewardLine(lines[count], Widgets.coinText(copper), coinColor)
+    end
+    local gainCount, firstGain = 0, nil
+    for _, change in ipairs(rewards.reputation.value or {}) do
+        if change.amount > 0 then
+            gainCount = gainCount + 1
+            firstGain = firstGain or change.amount
+        end
+    end
+    if gainCount > 0 then
+        local value = gainCount == 1 and Widgets.reputationAmountText(firstGain) or (gainCount .. " factions")
+        count = count + 1
+        showRewardLine(lines[count], "Rep  " .. value, reputationColor)
+    end
+    for index = count + 1, #lines do lines[index]:Hide() end
 end
 
 local function makeTimelineButton(parent)
@@ -74,6 +110,7 @@ local function makeTimelineButton(parent)
     button.title:SetMaxLines(2)
     button.meta:ClearAllPoints()
     button.meta:SetPoint("TOPLEFT", 8, -35)
+    button.rewardLines = { button.rewardFirst, button.rewardSecond, button.rewardThird }
     return button
 end
 
@@ -324,8 +361,6 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             row.meta:SetTextColor(status[2], status[3], status[4])
             row.note:SetText(note)
             row.note:Show()
-            row.xpText:Show()
-            row.coinText:Show()
             setPartyStatus(row, partyById[id])
             row.statusMark:SetColorTexture(status[2], status[3], status[4])
             row.statusMark:Show()
@@ -362,8 +397,7 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             row.title:SetText("Open linked quest #" .. id)
             row.meta:SetText("")
             row.note:Hide()
-            row.xpText:Hide()
-            row.coinText:Hide()
+            hideAll(row.rewardLines)
             setPartyStatus(row, nil)
             row.statusMark:Hide()
             row.background:SetColorTexture(unpack(colors.card))

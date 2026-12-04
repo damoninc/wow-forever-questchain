@@ -2,6 +2,10 @@ local ns = {}
 assert(loadfile("ForeverQuestChain/Rewards/QuestRewardLoader.lua"))("ForeverQuestChain", ns)
 
 local requests, timers, delivered = {}, {}, {}
+local rewardSources = { GetQuestReputation = function(_, id)
+    if id == 999 then return { state = "known", value = { { factionId = 72, amount = 250 } } } end
+    return { state = "unavailable" }
+end }
 local readValues = {
     [166] = {
         xp = { state = "known", value = 6200 },
@@ -24,7 +28,7 @@ local rewards = ns.QuestRewardLoader.New({
             return readValues[id]
         end
     end,
-}, function(seconds, callback)
+}, rewardSources, function(seconds, callback)
     assert(seconds == 3)
     timers[#timers + 1] = callback
 end, function(id, view)
@@ -50,6 +54,7 @@ assert(rewards:Get(5724).xp.value == 2200)
 rewards:Select(999)
 rewards:OnQuestDataLoaded(999, false)
 assert(rewards:Get(999).xp.state == "unavailable")
+assert(rewards:Get(999).reputation.value[1].amount == 250, "A failed live reward request keeps recorded reputation")
 rewards:Select(999)
 timers[#timers]()
 assert(rewards:Get(999).xp.state == "unavailable")
@@ -78,7 +83,7 @@ local overview = ns.QuestRewardLoader.New({
             return { copper = { state = "known", value = 7500 } }
         end
     end,
-}, function(delay, callback)
+}, rewardSources, function(delay, callback)
     previewTimers[#previewTimers + 1] = { delay = delay, run = callback }
 end, function(id) previews[#previews + 1] = id end)
 

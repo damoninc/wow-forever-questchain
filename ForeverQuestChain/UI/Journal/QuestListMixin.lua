@@ -167,8 +167,38 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
         row.partyStatus:SetPoint("TOPLEFT", statusX, -24)
         local height = math.max(29, row.title:GetStringHeight() + 14)
         if row.partyNames then height = math.max(height, 24 + partyLineHeight) end
+        for _, button in ipairs(row.prerequisites) do
+            if not button:IsShown() then break end
+            button:SetPoint("TOPLEFT", 18, -height)
+            button:SetWidth(resultWidth - 36)
+            local lineHeight = math.max(18, button.Label:GetStringHeight() + 4)
+            button:SetHeight(lineHeight)
+            height = height + lineHeight
+        end
         row:SetSize(resultWidth, height)
         return y + height
+    end
+
+    local function showPrerequisites(row, requirements)
+        hideAll(row.prerequisites)
+        local index = 0
+        local function add(text, action)
+            index = index + 1
+            local button = row.prerequisites[index]
+            if not button then
+                button = CreateFrame("Button", nil, row, "ForeverQuestChainQuestPrerequisiteTemplate")
+                row.prerequisites[index] = button
+            end
+            button.Label:SetText(text)
+            button.Label:SetTextColor(unpack(action and colors.accent or colors.muted))
+            button:EnableMouse(action ~= nil)
+            button:SetScript("OnClick", action)
+            button:Show()
+        end
+        for _, requirement in ipairs(requirements or {}) do
+            if requirement.heading then add(requirement.heading) end
+            for _, link in ipairs(requirement.links) do add(link.text, link.action) end
+        end
     end
 
     local function showResultRow(index, y, entry)
@@ -183,6 +213,7 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
             row.level = label(row, "GameFontHighlightSmall", colors.muted, levelX, 8, zoneX - levelX - 8, "")
             row.logStatus = label(row, "GameFontHighlight", colors.muted, statusX, 7, resultWidth - statusX - 8, "")
             addPartyStatus(row, statusX, 24, resultWidth - statusX - 8)
+            row.prerequisites = {}
             resultRows[index] = row
         end
         row.title:SetText(entry.title)
@@ -201,6 +232,7 @@ function QuestList.Initialize(catalog, catalogWidth, bodyHeight, callbacks)
         row.coin = entry.coin
         row.coinText:SetText(Widgets.coinText(row.coin()))
         setPartyStatus(row, entry.party)
+        showPrerequisites(row, entry.requirements)
         local nextY = layoutResultRow(row, y)
         row:Show()
         return nextY

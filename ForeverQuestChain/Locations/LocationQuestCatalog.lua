@@ -31,6 +31,11 @@ local function belongsToLocation(kind, key, step)
     return kind ~= "dungeons" or (step.dungeon and step.dungeon.key == key)
 end
 
+local function byStepOrder(a, b)
+    if a.order == b.order then return a.quest.id < b.quest.id end
+    return a.order < b.order
+end
+
 local function rootOf(nodes, id)
     while nodes[id].root ~= id do
         nodes[id].root = nodes[nodes[id].root].root
@@ -145,6 +150,45 @@ local function groupQuests(questIndex, quests, neighbors, ids)
     return nodes
 end
 
+local function dungeonRequirements(group, key, steps, neighbors, questIndex, excluded)
+    local function external(id)
+        local step = steps[id]
+        return step and not excluded[id] and step.dungeon and step.dungeon.key ~= key
+    end
+    local results = {}
+    for _, step in ipairs(group.steps) do
+        local id = step.quest.id
+        local description = QuestRequirements.Describe(step.quest, nil, questIndex)
+        local labeled = {}
+        if not description.uncertain then
+            for _, requirement in ipairs(description.groups) do
+                local crossesDungeon
+                for _, option in ipairs(requirement.options) do
+                    labeled[option.questId] = true
+                    crossesDungeon = crossesDungeon or external(option.questId)
+                    for _, alternative in ipairs(option.alternativeIds) do
+                        labeled[alternative] = true
+                        crossesDungeon = crossesDungeon or external(alternative)
+                    end
+                end
+                if crossesDungeon then
+                    results[#results + 1] = {
+                        questId = id, kind = requirement.kind, options = requirement.options,
+                    }
+                end
+            end
+        end
+        for _, edge in ipairs(neighbors[id] or {}) do
+            local source = edge.fromId
+            if edge.toId == id and edge.kind == "sequence" and external(source) and not labeled[source] then
+                labeled[source] = true
+                results[#results + 1] = { questId = id, kind = "sequence", options = { { questId = source } } }
+            end
+        end
+    end
+    return results
+end
+
 ---@param locationRepository QuestLocationRepository
 ---@param mapMetadata MapMetadata
 ---@param playerClass? string
@@ -156,7 +200,7 @@ function LocationQuestCatalog.Build(questIndex, locationRepository, mapMetadata,
     local nodes = groupQuests(questIndex, quests, neighbors, ids)
     local byKind = { zones = {}, dungeons = {}, classes = {} }
     local steps, levelsByKind = {}, { zones = {}, dungeons = {} }
-    local excludedDungeonQuests, eligibleDungeonsByChain = {}, {}
+    local excludedDungeonQuests, dungeonRoots = {}, {}
     local function add(kind, category, step, chain)
         local index = byKind[kind]
         local bucket = index[category.key]
@@ -209,23 +253,63 @@ function LocationQuestCatalog.Build(questIndex, locationRepository, mapMetadata,
             chain.dungeons = chain.dungeons or {}
             chain.dungeons[dungeon.key] = dungeon
             if matchesClass then
-                local eligibleDungeons = eligibleDungeonsByChain[chain.key] or {}
-                eligibleDungeons[dungeon.key] = dungeon
-                eligibleDungeonsByChain[chain.key] = eligibleDungeons
+                local roots = dungeonRoots[dungeon.key] or { category = dungeon, ids = {}, included = {} }
+                roots.ids[#roots.ids + 1] = id
+                roots.included[id] = true
+                dungeonRoots[dungeon.key] = roots
             end
         end
         if yieldWork and index % 80 == 0 then yieldWork() end
     end
-    -- A verified dungeon quest available to the player class anchors the group.
-    -- Other eligible steps can provide context outside the dungeon.
-    for index, id in ipairs(ids) do
-        local step = steps[id]
-        local chain = step.chain
-        local dungeons = eligibleDungeonsByChain[chain.key]
-        if dungeons and not excludedDungeonQuests[id] then
-            for _, dungeon in pairs(dungeons) do add("dungeons", dungeon, step, chain) end
+    -- Walk backward from the dungeon quests through their lead-ins. A foreign
+    -- dungeon ends this section, even when its quest unlocks a step here.
+    local visitedCount = 0
+    for key, roots in pairs(dungeonRoots) do
+        local queue, included = roots.ids, roots.included
+        local index = 1
+        while queue[index] do
+            local id = queue[index]
+            local step = steps[id]
+            add("dungeons", roots.category, step, step.chain)
+            for _, edge in ipairs(neighbors[id] or {}) do
+                local source = edge.fromId
+                local previous = steps[source]
+                if edge.toId == id and not included[source] and previous and previous.chain == step.chain
+                    and not previous.dungeon and not excludedDungeonQuests[source] then
+                    included[source] = true
+                    queue[#queue + 1] = source
+                end
+            end
+            index, visitedCount = index + 1, visitedCount + 1
+            if yieldWork and visitedCount % 80 == 0 then yieldWork() end
         end
-        if yieldWork and index % 80 == 0 then yieldWork() end
+        for _, group in ipairs(byKind.dungeons[key].groups) do
+            table.sort(group.steps, byStepOrder)
+            local members, endings, missingSuccessor = {}, {}, nil
+            for _, step in ipairs(group.steps) do
+                local node = nodes[step.quest.id]
+                if node.group == group.chain then
+                    members[#members + 1] = step.quest
+                    local endsHere = true
+                    for _, target in ipairs(node.children) do
+                        if included[target] then endsHere = false end
+                    end
+                    missingSuccessor = missingSuccessor or node.missingSuccessor
+                    if endsHere then endings[#endings + 1] = step.quest end
+                end
+            end
+            if not included[group.chain.start or group.key] then
+                group.title = (members[1] or group.steps[1].quest).title
+            end
+            if #members == 0 then
+                for _, step in ipairs(group.steps) do members[#members + 1] = step.quest end
+            end
+            group.requirements = dungeonRequirements(group, key, steps, neighbors, questIndex, excludedDungeonQuests)
+            group.progress = {
+                steps = group.steps, members = members, endings = endings, missingSuccessor = missingSuccessor,
+                predecessors = group.chain.predecessors, requiredOptions = group.chain.requiredOptions,
+            }
+        end
     end
     for kind, samples in pairs(levelsByKind) do
         for key, levels in pairs(samples) do
@@ -276,13 +360,7 @@ function LocationQuestCatalog:Groups(kind, key)
     if not category then return {} end
     if not category.sorted then
         for _, group in ipairs(category.groups) do
-            table.sort(group.steps, function(a, b)
-                if a.order == b.order then return a.quest.id < b.quest.id end
-                return a.order < b.order
-            end)
-            if kind == "dungeons" and not self:IsDungeonQuestVisible(group.chain.start or group.key) then
-                group.title = group.steps[1].quest.title
-            end
+            if kind ~= "dungeons" then table.sort(group.steps, byStepOrder) end
         end
         table.sort(category.groups, function(a, b)
             return groupByLevel(a, b, a.level, b.level)
@@ -373,7 +451,7 @@ function LocationQuestCatalog:Rows(kind, key, filter, getStatus, showOutliers)
     for _, group in ipairs(self:Groups(kind, key)) do
         local chainStatus
         if not group.standalone then
-            chainStatus = QuestProgress.ChainStatus(group.chain, statusOf, excluded)
+            chainStatus = QuestProgress.ChainStatus(group.progress or group.chain, statusOf, excluded)
         end
         local selected, selectedStatus, priority = nil, nil, 0
         local firstVisible, visibleLevel

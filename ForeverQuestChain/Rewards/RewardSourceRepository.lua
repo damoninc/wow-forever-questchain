@@ -8,3 +8,4 @@
 ---@field ListItemIds fun(self: RewardSourceRepository): integer[]? Nil when catalog support is unavailable.
 ---@field GetItem fun(self: RewardSourceRepository, itemId: integer): RecordedRewardItem?
 ---@field GetQuestIdsForItem fun(self: RewardSourceRepository, itemId: integer): integer[]? Nil when no links are known.
+---@field GetQuestReputation fun(self: RewardSourceRepository, questId: integer): QuestReputationRewards
