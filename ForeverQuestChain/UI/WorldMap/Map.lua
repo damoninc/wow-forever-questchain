@@ -4,8 +4,15 @@ local Map = {}
 ns.Map = Map
 
 local pinTemplate = "ForeverQuestChainMapPinTemplate"
-local provider
+local provider, mapMetadata
+local questWaypointSource = "QuestChain"
+local watchingTomTom
 local dungeonWaypoints, activeDungeon = {}, nil
+
+---@param metadata MapMetadata
+function Map.Initialize(metadata)
+    mapMetadata = metadata
+end
 
 local function createProvider(map)
     local data = CreateFromMixins(MapCanvasDataProviderMixin)
@@ -22,12 +29,22 @@ local function createProvider(map)
     function data:RefreshAllData()
         self:RemoveAllData()
         local worldMap = self:GetMap()
-        if not self.locations or not worldMap:IsShown() then return end
+        if not worldMap:IsShown() then return end
         local mapId = worldMap:GetMapID()
-        for _, location in ipairs(self.locations) do
-            if mapId == location.mapId then
-                local title = self.source and (location.name .. "\n" .. self.source) or location.name
-                worldMap:AcquirePin(pinTemplate, location.x / 100, location.y / 100, title)
+        if self.locations then
+            for _, location in ipairs(self.locations) do
+                if mapId == location.mapId then
+                    worldMap:AcquirePin(pinTemplate, location.x / 100, location.y / 100,
+                        location.name .. "\n" .. self.source)
+                end
+            end
+        end
+        local selected = self.selected
+        if selected then
+            local location = selected.location
+            local x, y = mapMetadata:ProjectToAncestor(location.x / 100, location.y / 100, location.mapId, mapId)
+            if x then
+                worldMap:AcquirePin(pinTemplate, x, y, location.name, selected.questLabel, selected.remove)
             end
         end
     end
@@ -42,39 +59,67 @@ local function openMap(mapId)
     return WorldMapFrame:IsShown() and WorldMapFrame:GetMapID() == mapId
 end
 
-local function addTomTom(location, source, track)
+local function addTomTom(location, source, track, world)
     if not (TomTom and type(TomTom.AddWaypoint) == "function") then return nil end
     local ok, waypoint = pcall(TomTom.AddWaypoint, TomTom, location.mapId, location.x / 100, location.y / 100, {
-        title = location.name, from = source, persistent = false, silent = true, crazy = track,
+        title = location.name, from = source, persistent = false, silent = true, crazy = track, world = world,
         worldmap_icon = [[Interface\AddOns\ForeverQuestChain\UI\WorldMap\TomTomPin.tga]],
     })
     if ok then return waypoint end
 end
 
-local function showTemporaryPins(locations, source)
-    if #locations == 0 then
-        if provider then provider:OnHide() end
-        return
+local function removeTomTom(waypoint)
+    if waypoint and TomTom and type(TomTom.RemoveWaypoint) == "function" then
+        pcall(TomTom.RemoveWaypoint, TomTom, waypoint)
     end
+end
+
+local function watchTomTomRemovals()
+    if watchingTomTom or type(TomTom.RegisterCallback) ~= "function" then return end
+    TomTom.RegisterCallback(Map, "WaypointRemoved", function(_, waypoint)
+        local selected = provider.selected
+        if selected and selected.waypoint == waypoint then selected.waypoint = nil end
+    end)
+    watchingTomTom = true
+end
+
+local function showTemporaryPins(locations, source)
+    if not provider and #locations == 0 then return end
     provider = provider or createProvider(WorldMapFrame)
-    provider.locations = locations
+    provider.locations = #locations > 0 and locations or nil
     provider.source = source
     provider:RefreshAllData()
 end
 
-function Map.Show(location)
+function Map.Show(location, quest)
     if InCombatLockdown() or not openMap(location.mapId) then return false end
-    local waypoint = addTomTom(location, "QuestChain")
-    showTemporaryPins(waypoint and {} or { location })
+    provider = provider or createProvider(WorldMapFrame)
+    local previous = provider.selected
+    local selected = { location = location, questLabel = ("%s (#%d)"):format(quest.title, quest.id) }
+    selected.remove = function()
+        if provider.selected ~= selected then return end
+        provider.selected = nil
+        removeTomTom(selected.waypoint)
+        provider:RefreshAllData()
+    end
+
+    -- Keep TomTom navigation at the exact location and give the world map its own offset marker.
+    local waypoint = addTomTom(location, questWaypointSource, nil, false)
+    if waypoint and waypoint.from == questWaypointSource and waypoint.world == false then
+        selected.waypoint = waypoint
+        watchTomTomRemovals()
+    end
+    provider.locations = nil
+    provider.selected = selected
+    if previous and previous.waypoint ~= selected.waypoint then removeTomTom(previous.waypoint) end
+    provider:RefreshAllData()
     return true
 end
 
 local function replaceDungeonWaypoints(nextWaypoints)
-    if TomTom and type(TomTom.RemoveWaypoint) == "function" then
-        for waypoint in pairs(dungeonWaypoints) do
-            if not nextWaypoints[waypoint] then
-                pcall(TomTom.RemoveWaypoint, TomTom, waypoint)
-            end
+    for waypoint in pairs(dungeonWaypoints) do
+        if not nextWaypoints[waypoint] then
+            removeTomTom(waypoint)
         end
     end
     dungeonWaypoints = nextWaypoints

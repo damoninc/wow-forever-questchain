@@ -66,10 +66,6 @@ function Widgets.bindPanel(frame, width, heading)
     return content, scroll, contentWidth, title
 end
 
-local function makeButton(parent)
-    return CreateFrame("Button", nil, parent, "ForeverQuestChainRowTemplate")
-end
-
 local function makeControl(parent, title, width)
     local button = CreateFrame("Button", nil, parent, "ForeverQuestChainControlTemplate")
     button:SetWidth(width)
@@ -163,6 +159,16 @@ function Widgets.coinText(field)
     return field.partial and (amount .. " (partial)") or amount
 end
 
+function Widgets.reputationAmountText(amount)
+    local magnitude = math.abs(amount)
+    local value = magnitude % 1 == 0 and BreakUpLargeNumbers(magnitude) or tostring(magnitude)
+    return (amount > 0 and "+" or "-") .. value
+end
+
+function Widgets.reputationText(change)
+    return Widgets.reputationAmountText(change.amount) .. "  " .. (change.name or ("Faction #" .. change.factionId))
+end
+
 function Widgets.locationText(location)
     local value = location.name
     if location.zone then value = value .. "  /  " .. location.zone end
@@ -196,7 +202,6 @@ Widgets.partyLineHeight = partyLineHeight
 Widgets.fill = fill
 Widgets.font = font
 Widgets.label = label
-Widgets.makeButton = makeButton
 Widgets.makeControl = makeControl
 Widgets.setBreadcrumbText = setBreadcrumbText
 Widgets.setupCategoryMenu = setupCategoryMenu

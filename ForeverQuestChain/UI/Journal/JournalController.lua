@@ -212,6 +212,33 @@ function JournalController.New(dependencies)
         window.questList:SetBrowseCategories(categoryOptions(browse.kind), browsePrompts[browse.kind])
     end
 
+    local function browseRequirements(group, context)
+        local results = {}
+        for _, requirement in ipairs(group.requirements or {}) do
+            local links = {}
+            local multiple = #requirement.options > 1
+            local heading
+            if multiple then
+                local prefix = requirement.kind == "all" and "All required for " or "Any one required for "
+                heading = prefix .. questTitle(requirement.questId)
+            end
+            local function add(id, prefix)
+                local link = { text = prefix .. questTitle(id) }
+                if browseIndex:GetStep(id) and browseIndex:IsDungeonQuestVisible(id) then
+                    link.action = function() openQuest(id, nil, context) end
+                end
+                links[#links + 1] = link
+            end
+            for _, option in ipairs(requirement.options) do
+                local prefix = multiple and "" or (requirement.kind == "sequence" and "Previous step: " or "Requires ")
+                add(option.questId, prefix)
+                for _, alternative in ipairs(option.alternativeIds or {}) do add(alternative, "or ") end
+            end
+            results[#results + 1] = { heading = heading, links = links }
+        end
+        return results
+    end
+
     local function showBrowse(offset)
         local entries = {}
         local message, pageNumber, pageCount
@@ -232,20 +259,20 @@ function JournalController.New(dependencies)
                 local group, step = row.group, row.step
                 local quest = step.quest
                 local kind = browse.kind
+                local context = { kind = kind, category = browseIndex:Category(kind, browse.category) }
                 local detail = group.standalone and (browse.kind == "dungeons" and "Dungeon quest" or "Quest")
                     or (row.status == "completed" and "Chain")
                     or ("Chain  /  %d/%d complete"):format(row.completed, #group.steps)
                 entries[#entries + 1] = {
                     title = group.title, id = group.standalone and quest.id or nil,
                     level = row.level, detail = detail, logStatus = row.status,
+                    requirements = browseRequirements(group, context),
                     coin = function()
                         if group.standalone then return rewards:Preview(quest.id).copper end
-                        return chainCopper(group.chain, kind)
+                        return chainCopper(group.progress or group.chain, kind)
                     end,
                     action = function()
-                        openQuest(quest.id, step.destination, {
-                            kind = browse.kind, category = browseIndex:Category(browse.kind, browse.category),
-                        })
+                        openQuest(quest.id, step.destination, context)
                     end,
                 }
             end

@@ -6,9 +6,9 @@ max_line_length = false
 read_globals = {
     "BACK", "COMPLETE", "QUEST_DESCRIPTION", "REWARDS",
     "REWARD_CHOICES", "REWARD_ITEMS", "REWARD_ITEMS_ONLY", "LOCALIZED_CLASS_NAMES_MALE",
-    "C_Item", "C_Map", "C_QuestLog", "C_Timer", "ChatFrameUtil",
+    "C_Item", "C_Map", "C_QuestLog", "C_Reputation", "C_Timer", "ChatFrameUtil",
     "GameTooltip", "LibQuestieDB", "MapCanvasDataProviderMixin", "MapCanvasPinMixin",
-    "Menu", "Minimap", "QuestMapFrame", "QuestTextContrast", "TomTom", "UIParent", "WorldMapFrame",
+    "Menu", "MenuUtil", "Minimap", "QuestMapFrame", "QuestTextContrast", "TomTom", "UIParent", "WorldMapFrame",
     "BreakUpLargeNumbers", "CreateFrame", "CreateFromMixins", "EJ_GetInstanceByIndex",
     "GetCursorPosition", "GetMoneyString", "GetNumQuestLogChoices", "GetNumQuestLogRewards",
     "GetNumSubgroupMembers", "GetQuestLogChoiceInfo", "GetQuestLogQuestText",

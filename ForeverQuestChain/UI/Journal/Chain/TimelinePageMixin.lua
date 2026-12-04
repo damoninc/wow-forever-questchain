@@ -4,6 +4,7 @@ ForeverQuestChainTimelinePageMixin = {}
 local TimelinePage = ForeverQuestChainTimelinePageMixin
 
 local Widgets = ns.Widgets
+local Timeline = ns.Timeline
 local colors = Widgets.colors
 local statuses = Widgets.statuses
 local panelInset = Widgets.panelInset
@@ -17,7 +18,10 @@ local resetScroll = Widgets.resetScroll
 local setPartyStatus = Widgets.setPartyStatus
 
 local cardEdge = { edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 }
-local rewardLineHeight = 29
+local rewardLineHeight = 43
+local xpColor = { 0.82, 0.77, 1 }
+local coinColor = { 1, 0.82, 0.42 }
+local reputationColor = { 0.56, 0.86, 0.66 }
 
 local function addLocations(tooltip, heading, locations)
     tooltip:AddLine(heading)
@@ -51,6 +55,15 @@ local function showQuestTooltip(row, quest, rewards)
     if rewards.choices.state ~= "known" or #rewards.choices.value > 0 then
         addItems(GameTooltip, "Choose one", rewards.choices)
     end
+    local reputation = rewards.reputation
+    if reputation.state ~= "known" then
+        GameTooltip:AddLine("Reputation  " .. Widgets.rewardStatus(reputation), 1, 1, 1)
+    elseif #reputation.value > 0 then
+        GameTooltip:AddLine("Reputation")
+        for _, change in ipairs(reputation.value) do
+            GameTooltip:AddLine(Widgets.reputationText(change), 1, 1, 1, true)
+        end
+    end
     if row.partyNames then
         GameTooltip:AddLine("Party members on this quest")
         for _, name in ipairs(row.partyNames) do GameTooltip:AddLine(name, 1, 1, 1) end
@@ -58,12 +71,36 @@ local function showQuestTooltip(row, quest, rewards)
     GameTooltip:Show()
 end
 
+local function showRewardLine(line, value, color)
+    line:SetText(value)
+    line:SetTextColor(unpack(color))
+    line:Show()
+end
+
 local function updateNodeRewards(row, rewards)
-    local xp = rewards.xp
-    local xpText = xp.state == "known" and BreakUpLargeNumbers(xp.value) or Widgets.rewardStatus(xp)
-    row.xpText:SetText("XP  " .. xpText)
-    local coinText = Widgets.coinText(rewards.copper)
-    row.coinText:SetText(rewards.copper.state == "known" and coinText or ("Coin  " .. coinText))
+    local lines, count = row.rewardLines, 0
+    local xp, copper = rewards.xp, rewards.copper
+    if xp.state == "known" and xp.value > 0 then
+        count = count + 1
+        showRewardLine(lines[count], "XP  " .. BreakUpLargeNumbers(xp.value), xpColor)
+    end
+    if copper.state == "known" and copper.value > 0 then
+        count = count + 1
+        showRewardLine(lines[count], Widgets.coinText(copper), coinColor)
+    end
+    local gainCount, firstGain = 0, nil
+    for _, change in ipairs(rewards.reputation.value or {}) do
+        if change.amount > 0 then
+            gainCount = gainCount + 1
+            firstGain = firstGain or change.amount
+        end
+    end
+    if gainCount > 0 then
+        local value = gainCount == 1 and Widgets.reputationAmountText(firstGain) or (gainCount .. " factions")
+        count = count + 1
+        showRewardLine(lines[count], "Rep  " .. value, reputationColor)
+    end
+    for index = count + 1, #lines do lines[index]:Hide() end
 end
 
 local function makeTimelineButton(parent)
@@ -73,12 +110,13 @@ local function makeTimelineButton(parent)
     button.title:SetMaxLines(2)
     button.meta:ClearAllPoints()
     button.meta:SetPoint("TOPLEFT", 8, -35)
+    button.rewardLines = { button.rewardFirst, button.rewardSecond, button.rewardThird }
     return button
 end
 
 function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks)
     chainPanel:SetSize(initialWidth, bodyHeight)
-    local chainBody, chainScroll, chainWidth =
+    local scrollChild, chainScroll, chainWidth =
         Widgets.bindPanel(chainPanel, initialWidth, "QUEST TIMELINE")
     local chainTitle, chainContext = chainPanel.ChainTitle, chainPanel.ChainContext
     chainTitle:SetWidth(chainWidth)
@@ -112,13 +150,39 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             scrollTimeline(self, delta)
         end
     end)
-    local chainLines = CreateFrame("Frame", nil, chainBody)
-    chainLines:SetAllPoints()
+    local chainBody = chainPanel.Canvas
+    chainBody:SetParent(scrollChild)
+    chainBody:SetPoint("TOP", scrollChild, "TOP")
+    chainBody:SetSize(chainWidth, 32)
+    local chainLines = chainBody.Lines
     local chainRows, connectors = {}, {}
     local chainIds, incomplete
     local hoveredRow, hoveredQuest, hoveredRewards
     local chainMessage = label(chainBody, "GameFontHighlightSmall", colors.muted, 2, 4, chainWidth - 4, "")
-    resetScroll(chainScroll, chainBody, 32, 0)
+    local zoom, zoomSlider = 1, chainPanel.Zoom
+    local function updateViewport(horizontalOffset, offset)
+        local scaledWidth = chainBody:GetWidth() * zoom
+        scrollChild:SetWidth(math.max(chainWidth, scaledWidth))
+        resetScroll(chainScroll, scrollChild, chainBody:GetHeight() * zoom, offset)
+        chainScroll:SetHorizontalScroll(math.max(0, math.min(horizontalOffset, chainScroll:GetHorizontalScrollRange())))
+        panHint:SetShown(scaledWidth > chainWidth)
+    end
+
+    updateViewport(0, 0)
+    zoomSlider:SetMinMaxValues(60, 140)
+    zoomSlider:SetValueStep(5)
+    zoomSlider:SetValue(100)
+    zoomSlider:SetScript("OnValueChanged", function(_, percent)
+        local scale = percent / 100
+        local x = Timeline.ZoomScrollOffset(chainScroll:GetHorizontalScroll(), chainWidth,
+            chainBody:GetWidth(), zoom, scale, true)
+        local y = Timeline.ZoomScrollOffset(chainScroll:GetVerticalScroll(), chainScroll:GetHeight(),
+            chainBody:GetHeight(), zoom, scale, false)
+        zoom = scale
+        chainBody:SetScale(zoom)
+        chainPanel.ZoomText:SetFormattedText("Zoom %d%%", percent)
+        updateViewport(x, y)
+    end)
 
     browseCrumb:SetScript("OnClick", callbacks.back)
     local page = chainPanel
@@ -190,7 +254,7 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             end
             kindCrumb:SetScript("OnClick", function() callbacks.openLocations(kind) end)
         end
-        local earlier = ns.Timeline.EarlierSteps(layout, selectedId)
+        local earlier = Timeline.EarlierSteps(layout, selectedId)
         if category then
             local trailWidth = browseCrumb:GetWidth() + kindCrumb:GetWidth()
                 + kindSeparator:GetUnboundedStringWidth() + categorySeparator:GetUnboundedStringWidth()
@@ -248,10 +312,9 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
                 partyById[quest.id] = callbacks.partyOnQuest(quest.id)
             end
         end
-        local layout = ns.Timeline.Layout(view, chainWidth, rewardLineHeight + (next(partyById) and partyLineHeight or 0))
+        local layout = Timeline.Layout(view, chainWidth, rewardLineHeight + (next(partyById) and partyLineHeight or 0))
         showChainNavigation(context, view, layout, selectedId)
         chainBody:SetWidth(layout.width)
-        panHint:SetShown(layout.width > chainWidth)
 
         local notices = {}
         if #view.missingIds > 0 then
@@ -298,8 +361,6 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             row.meta:SetTextColor(status[2], status[3], status[4])
             row.note:SetText(note)
             row.note:Show()
-            row.xpText:Show()
-            row.coinText:Show()
             setPartyStatus(row, partyById[id])
             row.statusMark:SetColorTexture(status[2], status[3], status[4])
             row.statusMark:Show()
@@ -308,8 +369,8 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             row:SetScript("OnClick", function() callbacks.selectStep(id) end)
             row:Show()
             if id == scrollToId then
-                offset = top + card.y - chainScroll:GetHeight() / 3
-                horizontalOffset = card.center - chainWidth / 2
+                offset = (top + card.y) * zoom - chainScroll:GetHeight() / 3
+                horizontalOffset = card.center * zoom - chainWidth / 2
             end
         end
 
@@ -336,8 +397,7 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             row.title:SetText("Open linked quest #" .. id)
             row.meta:SetText("")
             row.note:Hide()
-            row.xpText:Hide()
-            row.coinText:Hide()
+            hideAll(row.rewardLines)
             setPartyStatus(row, nil)
             row.statusMark:Hide()
             row.background:SetColorTexture(unpack(colors.card))
@@ -346,8 +406,8 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             row:Show()
             y = y + 36
         end
-        resetScroll(chainScroll, chainBody, y, offset)
-        chainScroll:SetHorizontalScroll(math.max(0, math.min(horizontalOffset, chainScroll:GetHorizontalScrollRange())))
+        chainBody:SetHeight(y)
+        updateViewport(horizontalOffset, offset)
         self:UpdateRewards()
     end
 
@@ -368,7 +428,7 @@ function TimelinePage.Initialize(chainPanel, initialWidth, bodyHeight, callbacks
             self:Render(lastView, lastSelected, lastStatuses, nil, lastContext)
         else
             chainBody:SetWidth(chainWidth)
-            updateScroll(chainScroll, offset)
+            updateViewport(chainScroll:GetHorizontalScroll(), offset)
         end
     end
 end

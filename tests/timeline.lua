@@ -76,4 +76,12 @@ for id = 2, 6 do
 end
 assert(wide.cards[6].x + wide.cards[6].width < wide.width)
 
+local zoomOffset = ns.Timeline.ZoomScrollOffset
+-- Preserve the point under the viewport center on a panned fork and on a scrolled linear chain.
+assert(zoomOffset(100, 400, 900, 1, 1.25, true) == 175)
+assert(zoomOffset(250, 400, 1200, 1, 0.6, false) == 70)
+-- When a centered fork goes from fitting to overflowing, keep its center in view.
+assert(zoomOffset(0, 400, 500, 0.6, 1, true) == 50)
+assert(zoomOffset(50, 400, 500, 1, 0.6, true) == 0)
+
 print("timeline layout tests passed")

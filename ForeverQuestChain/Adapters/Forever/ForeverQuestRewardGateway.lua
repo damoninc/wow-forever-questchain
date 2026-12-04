@@ -10,6 +10,12 @@ function ForeverQuestRewardGateway.New()
     return setmetatable({}, ForeverQuestRewardGateway)
 end
 
+function ForeverQuestRewardGateway.GetFactionName(factionId)
+    local getFaction = C_Reputation and C_Reputation.GetFactionDataByID
+    local faction = getFaction and getFaction(factionId)
+    return faction and faction.name ~= "" and faction.name or nil
+end
+
 function ForeverQuestRewardGateway:Request(id)
     C_QuestLog.RequestLoadQuestByID(id)
 end

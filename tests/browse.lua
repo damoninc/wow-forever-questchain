@@ -462,4 +462,33 @@ end)
 assert(#mageChain.quests == 2 and mageChain.quests[1].id == 95 and mageChain.quests[2].id == 96,
     "The dungeon timeline hides another class's linked branch")
 
+records[125] = quest("Distant Dungeon", { zoneOrSort = 1583, nextQuestInChain = 126 })
+records[126] = quest("Shared Outdoor Lead", { preQuestSingle = { 125 }, childQuests = { 128, 129 } })
+records[127] = quest("Independent Requirement")
+records[128] = quest("Temple Destination", { zoneOrSort = 1477, preQuestGroup = { 126, 127 }, nextQuestInChain = 130 })
+records[129] = quest("Depths Destination", { zoneOrSort = 1584, preQuestSingle = { 126 }, nextQuestInChain = 131 })
+records[130] = quest("After the Temple", { preQuestSingle = { 128 } })
+records[131] = quest("Another Dungeon", { zoneOrSort = 717, preQuestSingle = { 129 } })
+local routeIndex = ns.QuestIndex.New(quests, unknownCharacter)
+local routeCatalog = ns.LocationQuestCatalog.Build(routeIndex, locations, maps)
+local function route(key) return assert(groupWith(routeCatalog:Groups("dungeons", key), 125)) end
+local function ids(group)
+    local result = {}
+    for _, step in ipairs(group.steps) do result[#result + 1] = step.quest.id end
+    return table.concat(result, ",")
+end
+assert(ids(route(1583)) == "125", "The source list ends at its last dungeon quest")
+assert(ids(route(1477)) == "127,126,128", "Keep both lead-ins to the required join")
+assert(ids(route(1584)) == "126,129", "A shared lead-in reaches each branch's first dungeon")
+assert(ids(route(717)) == "131", "Do not pass through another dungeon to reach a later one")
+assert(route(1584).title == "Shared Outdoor Lead")
+local requirements = route(1584).requirements
+assert(#requirements == 1 and requirements[1].questId == 126 and requirements[1].options[1].questId == 125)
+assert(route(717).requirements[1].options[1].questId == 129)
+local completedTemple = routeCatalog:Rows("dungeons", 1477, "completed", function(id)
+    return id >= 125 and id <= 128 and "completed" or nil
+end)
+assert(#completedTemple == 1 and completedTemple[1].group.key == 125,
+    "A downstream quest does not keep the local dungeon section active")
+
 print("browse tests passed")

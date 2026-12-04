@@ -1,6 +1,6 @@
 # QuestChain for WoW: Forever
 
-QuestChain is an in-game quest-chain reference for **WoW: Forever**. Look up a quest before accepting it to see where the chain starts, what unlocks the next step, and what the chain offers. Follow your character's progress and inspect XP, coin, and item rewards without leaving the game.
+QuestChain is an in-game quest-chain reference for **WoW: Forever**. Look up a quest before accepting it to see where the chain starts, what unlocks the next step, and what the chain offers. Follow your character's progress and inspect XP, coin, reputation, and item rewards without leaving the game.
 
 ## Install
 
@@ -24,7 +24,7 @@ Zone results follow pickup locations, so a chain can appear in several zones wit
 
 The **Quest log** column in Search and the **Status** column in location quests show your current character's progress.
 
-Search shows each quest's coin reward. Browse and Active Chains sum coin across the chain's steps, including alternate branches. The timeline shows XP and coin on each step and a coin total across the steps shown. A **partial** total includes the confirmed amounts available so far.
+Search shows each quest's coin reward. Browse and Active Chains sum coin across the chain's steps, including alternate branches. Timeline cards show confirmed XP, coin, and reputation gains when awarded. Hover a card or open its details for the reputation change by faction. Reputation amounts use QuestieDB's records. The timeline header sums coin across the steps shown. A **partial** total includes the confirmed amounts available so far.
 
 Search results and timeline cards show how many party members currently have that quest in their log. Hover the row or card for names. Party members can appear without installing QuestChain.
 
@@ -36,19 +36,20 @@ Zone and dungeon pickers also sort by level and show a range when available. Ran
 
 Select **Rewards** inside a zone or dungeon to browse its quest reward items. Search by item name or ID and hover an item for its tooltip. Choose a source quest to open its chain, then use **Back** to resume browsing. Each location remembers its item search, selected reward, and scroll positions. The list uses item-to-quest links available in QuestieDB.
 
-In **Quest Details**, select **Show on map** under a pickup or turn-in location with known coordinates. The action opens the zone map and adds a TomTom waypoint if TomTom is enabled. Otherwise QuestChain marks the location until you close the world map. Use `/questchain` to return to the selected quest.
+In **Quest Details**, select **Show on map** under a pickup or turn-in location with known coordinates. QuestChain places a marker beside the location and restores it when you reopen the map during the same play session. The marker also appears on the containing continent and world maps when the client supplies coordinates for those views. Hover it for the NPC and quest name. If Questie shows a quest icon at the location, hover that icon for Questie's quest information. TomTom still provides navigation when enabled. Right-click the QuestChain marker and choose **Remove marker** to clear it and the TomTom waypoint it created. Using **Show on map** again replaces the previous marker. Use `/questchain` to return to the selected quest.
 
 On a dungeon's **Quests** page, select **Pin Unaccepted Starts** to mark known pickup locations, including linked preceding steps. The button skips quests already in your log or completed. Hover a pin for the quest giver, quests, and dungeon. Press the button again to refresh the batch, or use it in another dungeon to replace the batch. Without TomTom, the pins last until you close the world map.
 
-Hover a timeline step for pickup and turn-in locations, guaranteed items, and pick-one rewards. Select the step to see the full details, including objectives and prerequisites. Hover an item in the details panel for its native tooltip. **Unavailable** means the client could not supply a confirmed value for that field.
+Hover a timeline step for pickup and turn-in locations, guaranteed items, and pick-one rewards. Select the step to see the full details, including objectives and prerequisites. Hover an item in the details panel for its native tooltip. **Unavailable** marks a field with no confirmed value from its source.
 
 ## Test in Forever
 
 - Open **Dungeons**, select **Scarlet Monastery**, switch between **Quests** and **Rewards**, open a source quest, and use **Back**. Switch to **Zones** and back to check that each tab keeps its place.
 - With TomTom enabled, click **Pin Unaccepted Starts** on a dungeon with pickups in multiple zones. Check the tooltip and switch zones. Accept a pinned quest and refresh the batch to verify its title disappears. Repeat with TomTom disabled and close the map to check that the temporary pins clear.
+- With Questie and TomTom enabled, use **Show on map** for an available quest such as **Dark Iron Legacy**. Hover the exclamation mark for Questie's details and the nearby QuestChain marker for the NPC, quest name, and ID. Zoom out to the continent and world maps and check the marker's position. Close and reopen the map to check that the marker returns. Use **Show on map** at a different location and check that it replaces the previous marker and TomTom waypoint. On the continent or world map, right-click the new marker and choose **Remove marker**. Reopen the zone map to verify it stays cleared. Repeat for a turn-in and with Questie and TomTom disabled.
 - Search a repeated title such as **The Defias Brotherhood**, open a result, and click a different timeline step.
 - Look up a branch or join such as **Big Game Hunter** (`208`) and a Forever-original quest. Follow the connectors and check the requirements.
-- Open a linear chain and a fork. Compare each node's XP and coin with its details and verify the chain total against the visible steps. In Browse and Active Chains, check that chain totals include earlier and alternate steps. Resize the journal and pan a wide fork to check that the reward values remain readable.
+- Open a linear chain and a fork. Compare each card's XP, coin, and reputation with its details. Check that zero or unavailable rewards stay hidden on the cards, including after switching chains. On an unaccepted quest that awards reputation with multiple factions, compare the names and amounts in the tooltip and details. Verify the coin total against the visible steps. In Browse and Active Chains, check that chain totals include earlier and alternate steps. Resize the journal and pan a wide fork to check that the rewards remain readable.
 - Hover an unaccepted quest node with item rewards. Check the pickup, turn-in, and guaranteed and pick-one sections, then click the node and inspect an item using its native tooltip. Switch steps while rewards are loading and verify that the previews and details follow the correct quest IDs.
 - Compare the panel with Blizzard's quest offer for a quest that awards coin or choice items. Switch quests quickly and verify that the reward details follow your selection.
 - Accept or turn in a quest in the displayed chain and check that its status changes.

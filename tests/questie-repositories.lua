@@ -51,6 +51,10 @@ local lib = {
         Exists = function(id) return records[id] ~= nil end,
         GetAllIds = function() return questIds end,
         GetAll = getFields,
+        reputationReward = function(id)
+            if id == 1 then return { { 72, 250 }, { 73, 37.5 }, { 87, -100 }, { 47, 0 } } end
+            if id == 2 then return {} end
+        end,
     },
     Support = {
         Get = function(name)
@@ -160,12 +164,19 @@ assert(locations:GetDungeon(95775).key == 1581, "A verified provider objective w
 assert(locations:GetDungeon(94968) == nil, "A fallback can never create a missing quest")
 
 local rewardAdapter = ns.QuestieRewardSourceRepository
-local rewards = rewardAdapter.New(lib)
+local rewards = rewardAdapter.New(lib, function(id) return id == 72 and "Stormwind" or nil end)
 assert(#rewards:ListItemIds() == 3 and rewards:GetItem(30).name == "Reward" and rewards:GetItem(30).level == 20)
 assert(rewards:GetItem(31).name == "Item #31" and rewards:GetItem(31).level == nil)
 assert(rewards:GetItem(999) == nil and rewards:GetQuestIdsForItem(31) == nil)
 local linked = rewards:GetQuestIdsForItem(30)
 assert(#linked == 2 and linked[1] == 1 and linked[2] == 2)
+local reputation = rewards:GetQuestReputation(1)
+assert(reputation.state == "known" and #reputation.value == 3, "Zero is not a reputation change")
+assert(reputation.value[1].name == "Stormwind" and reputation.value[1].amount == 250)
+assert(reputation.value[2].factionId == 73 and reputation.value[2].amount == 37.5)
+assert(reputation.value[3].amount == -100, "Keep reputation losses for the details")
+assert(rewards:GetQuestReputation(2).state == "known" and #rewards:GetQuestReputation(2).value == 0)
+assert(rewards:GetQuestReputation(3).state == "unavailable", "A missing record does not confirm zero")
 local unavailable = rewardAdapter.New({ Item = { GetAllIds = function() return {} end } })
 assert(unavailable:ListItemIds() == nil and unavailable:GetQuestIdsForItem(30) == nil)
 local empty = rewardAdapter.New({ Item = {

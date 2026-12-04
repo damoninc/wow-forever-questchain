@@ -54,6 +54,7 @@ function QuestDetails.Initialize(frame, width, height, back)
     trayTitle:SetJustifyH("CENTER")
     local choose = font(tray, "QuestMapRewardsFont", rewardTextColor)
     local receive = font(tray, "QuestMapRewardsFont", rewardTextColor)
+    local reputationText = font(tray, "QuestMapRewardsFont", rewardTextColor)
     local detailLines, rewardRows, locationButtons = {}, {}, {}
     local detailId, contentHeight
 
@@ -75,6 +76,7 @@ function QuestDetails.Initialize(frame, width, height, back)
         hideAll(locationButtons)
         choose:Hide()
         receive:Hide()
+        reputationText:Hide()
         local contrast = QuestTextContrast
         local parchment = contrast and contrast.GetDefaultDetailsBackgroundAtlas()
         paper:SetAtlas(parchment or "QuestDetailsBackgrounds")
@@ -103,7 +105,7 @@ function QuestDetails.Initialize(frame, width, height, back)
                     locationButtons[locationCount] = button
                     button:SetPoint("TOPLEFT", 8, -y)
                     button:SetScript("OnClick", function()
-                        if ns.Map.Show(location) then
+                        if ns.Map.Show(location, quest) then
                             frame:GetParent():Hide()
                         else
                             print("QuestChain: The world map could not open to this location.")
@@ -209,14 +211,27 @@ function QuestDetails.Initialize(frame, width, height, back)
         local function money(copper)
             return GetMoneyString(copper, false, true)
         end
-        if hasItems(guaranteed) or rewards.xp.value ~= 0 or rewards.copper.value ~= 0 then
+        local showGuaranteed = hasItems(guaranteed) or rewards.xp.value ~= 0 or rewards.copper.value ~= 0
+        if showGuaranteed then
             local heading = showChoices and REWARD_ITEMS or REWARD_ITEMS_ONLY
             rewardHeading(receive, heading or "You will receive:")
             rewardAmount(rewards.xp, "Interface\\Icons\\XP_Icon", BreakUpLargeNumbers)
             rewardAmount(rewards.copper, "Interface\\Icons\\inv_misc_coin_01", money)
             endRow()
             rewardItems(guaranteed)
-        elseif not showChoices then
+        end
+        local reputation = rewards.reputation
+        if reputation.state ~= "known" or #reputation.value > 0 then
+            local lines = { "Reputation" }
+            if reputation.state ~= "known" then
+                lines[2] = Widgets.rewardStatus(reputation)
+            else
+                for _, change in ipairs(reputation.value) do
+                    lines[#lines + 1] = Widgets.reputationText(change)
+                end
+            end
+            rewardHeading(reputationText, table.concat(lines, "\n"))
+        elseif not showGuaranteed and not showChoices then
             rewardHeading(receive, "No rewards")
         end
         tray:SetHeight(rewardY + 12)
