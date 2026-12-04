@@ -25,5 +25,5 @@ globals = {
     "ForeverQuestChainTimelinePageMixin", "ForeverQuestChainQuestDetailsMixin",
     "ForeverQuestChainRewardPageMixin", "ForeverQuestChainLocationPageMixin",
     "ForeverQuestChainActiveChainsPageMixin",
-    "SLASH_FOREVERQUESTCHAIN1", "SlashCmdList", "UISpecialFrames",
+    "SLASH_FOREVERQUESTCHAIN1", "SLASH_FOREVERQUESTCHAIN2", "SlashCmdList", "UISpecialFrames",
 }
